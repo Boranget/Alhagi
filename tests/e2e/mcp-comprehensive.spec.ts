@@ -84,8 +84,14 @@ test.afterAll(async () => {
   try {
     const proc = electronApp?.process()
     if (proc) proc.kill('SIGTERM')
-  } catch {}
-  try { await electronApp?.close() } catch {}
+  } catch {
+    // 进程已退出则无需处理
+  }
+  try {
+    await electronApp?.close()
+  } catch {
+    // 应用可能已关闭
+  }
 })
 
 test.afterEach(async () => {

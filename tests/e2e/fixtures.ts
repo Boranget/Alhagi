@@ -10,7 +10,7 @@ type ElectronFixtures = {
 }
 
 export const test = base.extend<ElectronFixtures>({
-  app: async ({}, use) => {
+  app: async (_fixtures, use) => {
     const electronApp = await electron.launch({
       args: ['.'],
       timeout: 15000,
@@ -29,7 +29,9 @@ export const test = base.extend<ElectronFixtures>({
       if (proc && !proc.killed) {
         proc.kill('SIGKILL')
       }
-    } catch {}
+    } catch {
+      // 进程可能已自行退出，忽略
+    }
   },
   window: async ({ app }, use) => {
     const win = await app.firstWindow()

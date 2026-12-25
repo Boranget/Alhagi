@@ -192,7 +192,8 @@ async function runTests() {
       data: '/images/photo.png',
       fileName: 'photo.png',
     })
-    const options = new ImageInsertOptions({ mode: 'unknown' as any })
+    // 故意构造非法 mode，用于验证服务对未知模式的拒绝分支
+    const options = new ImageInsertOptions({ mode: 'unknown' as never })
 
     const result = await service.insert(source, options)
     assert('Unknown mode returns failure', result.success === false)

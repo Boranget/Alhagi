@@ -50,14 +50,14 @@ export function toIPCError(err: unknown, defaultCode: IPCErrorCode): IPCResponse
  * 业务函数返回值会被自动包装为成功响应；抛出的异常会被映射为失败响应。
  * 如果业务函数已经返回 `IPCResponse`（例如手动处理特殊错误），原样透传。
  */
-export function registerHandler<T>(
+export function registerHandler<T, A extends unknown[] = unknown[]>(
   channel: string,
   defaultErrorCode: IPCErrorCode,
-  handler: (event: IpcMainInvokeEvent, ...args: any[]) => Promise<T> | T
+  handler: (event: IpcMainInvokeEvent, ...args: A) => Promise<T> | T
 ): void {
   ipcMain.handle(channel, async (event, ...args) => {
     try {
-      const result = await handler(event, ...args)
+      const result = await handler(event, ...(args as A))
       // 业务函数可能已经返回完整响应壳（例如对话框取消时返回 success/null）
       if (result && typeof result === 'object' && 'success' in result) {
         return result
@@ -72,14 +72,14 @@ export function registerHandler<T>(
 /**
  * 同步注册简单的同步 handler（不需要 async/await）
  */
-export function registerSyncHandler<T>(
+export function registerSyncHandler<T, A extends unknown[] = unknown[]>(
   channel: string,
   defaultErrorCode: IPCErrorCode,
-  handler: (event: IpcMainInvokeEvent, ...args: any[]) => T
+  handler: (event: IpcMainInvokeEvent, ...args: A) => T
 ): void {
   ipcMain.handle(channel, (event, ...args) => {
     try {
-      const result = handler(event, ...args)
+      const result = handler(event, ...(args as A))
       if (result && typeof result === 'object' && 'success' in result) {
         return result
       }

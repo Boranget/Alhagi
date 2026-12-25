@@ -31,8 +31,12 @@ test.afterAll(async () => {
 // Helper: dispatch editor:showSearch event via eventBus
 async function openSearch(page: Page, showReplace = false) {
   await page.evaluate((detail) => {
-    const bus = (window as any).__eventBus
-    const events = (window as any).__AppEvents
+    const appWindow = window as unknown as {
+      __eventBus?: { emit: (event: unknown, payload?: unknown) => void }
+      __AppEvents?: { SHOW_SEARCH: unknown }
+    }
+    const bus = appWindow.__eventBus
+    const events = appWindow.__AppEvents
     if (bus && events) {
       bus.emit(events.SHOW_SEARCH, detail ? { showReplace: true } : undefined)
     } else {
