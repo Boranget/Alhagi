@@ -15,6 +15,7 @@ import { Selection, TextSelection } from '@milkdown/kit/prose/state'
 import { eclipse } from '@uiw/codemirror-theme-eclipse'
 import type { ViewMode } from '@shared/types'
 import { codeBlockSearchHighlight } from '@/services/search/codeBlockSearchHighlight'
+import { t } from '@/services/i18n'
 import { createImagePastePlugin } from '@/plugins/imagePastePlugin'
 import { focusModePlugin, focusModePluginKey } from '@/plugins/focusModePlugin'
 import { ImageInsertService } from '@/services/image/ImageInsertService'
@@ -210,6 +211,10 @@ export class EditorPool {
           [CrepeFeature.ImageBlock]: true,
         },
         featureConfigs: {
+          [CrepeFeature.Placeholder]: {
+            text: t('editor.placeholder'),
+            mode: 'doc',
+          },
           [CrepeFeature.CodeMirror]: {
             theme: isDark ? undefined : eclipse,
             extensions: [codeBlockSearchHighlight()],
@@ -833,6 +838,10 @@ export class EditorPool {
             [CrepeFeature.ImageBlock]: true,
           },
           featureConfigs: {
+            [CrepeFeature.Placeholder]: {
+              text: t('editor.placeholder'),
+              mode: 'doc',
+            },
             [CrepeFeature.CodeMirror]: {
               theme: isDark ? undefined : eclipse,
               extensions: [codeBlockSearchHighlight()],

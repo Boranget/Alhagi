@@ -115,6 +115,7 @@ import { useInputDialog } from '@/composables/useInputDialog'
 import ExplorerHeader from './ExplorerHeader.vue'
 import InputDialog from '@/components/common/InputDialog.vue'
 import { useTabActions } from '@/composables/useTabActions'
+import { useToast } from '@/composables/useToast'
 
 const fileStore = useFileExplorerStore()
 const tabsStore = useTabsStore()
@@ -124,6 +125,7 @@ const mediator = getMediator()
 const { confirm } = useConfirmDialog()
 const inputDialog = useInputDialog()
 const { createTab } = useTabActions()
+const toast = useToast()
 const newItemInput = ref<HTMLInputElement | null>(null)
 
 interface ContextMenu {
@@ -340,6 +342,13 @@ async function handleCopyTo(node: FileTreeNodeType | null) {
 }
 
 function openNewItemDialog(isFolder: boolean, targetNode: FileTreeNodeType | null) {
+  // 没打开文件夹、也不是对某个节点操作时，parentPath 会是空串，
+  // 主进程会把它解析成应用当前工作目录——即静默在程序目录里建文件。
+  if (!currentFolder.value && !targetNode) {
+    toast.warning(isFolder ? '请先打开一个文件夹，再新建文件夹' : '请先打开一个文件夹，再新建文件')
+    return
+  }
+
   newItemDialog.value = {
     show: true,
     isFolder,
@@ -375,6 +384,12 @@ async function confirmNewItem() {
     } else {
       parentPath = getDirname(targetNode.path)
     }
+  }
+
+  if (!parentPath) {
+    toast.error('没有可用的目标目录，请先打开一个文件夹')
+    closeNewItemDialog()
+    return
   }
 
   const finalName = isFolder ? name : (name.endsWith('.md') ? name : name + '.md')

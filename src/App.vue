@@ -238,6 +238,9 @@ onUnmounted(() => {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  /* 作为编辑器内浮层（如搜索条）的定位基准：
+     缺了它，absolute 浮层会相对更外层容器定位，压到标签栏上。 */
+  position: relative;
 }
 
 /* ----------------------------------------------------------

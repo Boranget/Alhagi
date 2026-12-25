@@ -106,6 +106,13 @@ export class TabService {
     if (!electronService.isAvailable()) return false
 
     if (tab.filePath) {
+      // 内容没有变化就不写盘。
+      // 注意必须放在 readAuthoritativeContent 之前：那个调用会 flush 编辑器，
+      // 而 Crepe 的序列化会把 `-` 归一成 `*`、在列表项之间插空行、转义下划线，
+      // flush 出来的文本与磁盘原文必然不同；先 flush 再判断就永远判成「有改动」，
+      // 用户习惯性按 Ctrl+S 会把这些纯格式噪声写进本来干净的文件。
+      if (!tab.isDirty) return true
+
       const lineEnding = this.preferencesStore.lineEnding as LineEnding
       const content = this.readAuthoritativeContent(tabId)
       const response = await electronService.saveFile(tab.filePath, content, lineEnding)

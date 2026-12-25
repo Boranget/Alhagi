@@ -76,6 +76,13 @@
         >
           暂无最近文件
         </div>
+        <button
+          v-if="missingFiles.size > 0"
+          class="clear-missing-btn"
+          @click="removeMissing"
+        >
+          清除 {{ missingFiles.size }} 条失效记录
+        </button>
       </div>
     </div>
   </div>
@@ -100,6 +107,17 @@ const { createTab } = useTabActions()
 
 const recentFilesList = computed(() => recentFiles.value)
 const { missingFiles, checkFiles } = useFileExistenceChecker()
+
+/**
+ * 失效记录（文件被删除/移动）只提示不清理，会一直占着列表。
+ * 这里给用户一个显式清理入口，而不是自动删历史。
+ */
+function removeMissing() {
+  for (const filePath of [...missingFiles.value]) {
+    prefsStore.removeRecentFile(filePath)
+  }
+  missingFiles.value = new Set()
+}
 
 onMounted(() => {
   checkFiles(recentFilesList.value.map(f => f.filePath))
@@ -269,6 +287,22 @@ function openRecentFile(file: { filePath: string; title: string }) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.clear-missing-btn {
+  margin-top: 8px;
+  align-self: flex-start;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 0;
+
+  &:hover {
+    color: var(--primary-color);
+    text-decoration: underline;
+  }
 }
 
 .missing-badge {

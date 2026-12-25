@@ -43,6 +43,13 @@ class KeybindingManager {
 
   // 处理键盘事件
   private handleKeyDownImpl(event: KeyboardEvent): void {
+    // 更靠内的处理器（ProseMirror / CodeMirror 自己的 keymap）已处理并
+    // preventDefault 的按键，不要再执行一次同名命令：
+    // 编辑器先切一次、我们再切一次 = 按一下等于按两下，表现为「快捷键没反应」。
+    if (event.defaultPrevented) {
+      return
+    }
+
     // 跳过在输入框、文本域等可编辑元素中的事件
     if (this.shouldIgnoreEvent(event)) {
       return

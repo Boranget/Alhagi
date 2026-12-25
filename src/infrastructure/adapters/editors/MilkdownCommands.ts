@@ -63,9 +63,10 @@ export class MilkdownCommands implements IEditorCommands {
    * 统一处理"未 ready 跳过"和"throw 时打 warn"。
    */
   private runCommand<T>(commandKey: CmdKey<T>, payload?: T): void {
-    if (!this.crepe) return
+    const crepe = this.crepe
+    if (!crepe) return
     try {
-      this.crepe.editor.action(callCommand(commandKey, payload))
+      crepe.editor.action(callCommand(commandKey, payload))
     } catch (e) {
       console.warn(`[editor] command ${String(commandKey)} failed:`, e)
     }

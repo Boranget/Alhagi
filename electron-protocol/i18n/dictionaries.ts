@@ -93,7 +93,8 @@ documentOutline: '文档大纲',
     unsupportedFileType: '不支持当前文件格式',
     onlyMarkdownSupported: '当前仅支持编辑 Markdown (.md, .markdown) 文件',
     loadingImage: '正在加载图片...',
-    failedToLoadImage: '无法加载图片'
+    failedToLoadImage: '无法加载图片',
+    placeholder: '开始输入，或按 / 唤起命令菜单'
   },
   tabs: {
     untitled: '未命名',
@@ -343,7 +344,8 @@ documentOutline: 'Document Outline',
     unsupportedFileType: 'Unsupported File Format',
     onlyMarkdownSupported: 'Currently only Markdown (.md, .markdown) files are supported for editing',
     loadingImage: 'Loading image...',
-    failedToLoadImage: 'Failed to load image'
+    failedToLoadImage: 'Failed to load image',
+    placeholder: 'Start typing, or press / for the command menu'
   },
   tabs: {
     untitled: 'Untitled',

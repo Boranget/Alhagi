@@ -58,6 +58,10 @@ export class MenuBuilder {
       if (win.isFocused()) Menu.setApplicationMenu(menu)
     } else {
       win.setMenu(menu)
+      // 同时登记为应用菜单。只调 win.setMenu 时 Electron 仍会保留自带的
+      // 英文默认菜单（File/Edit/View/Window），部分版本/时序下窗口显示的是它，
+      // 表现为「菜单栏是英文的、没有应用命令」。
+      Menu.setApplicationMenu(menu)
     }
   }
 

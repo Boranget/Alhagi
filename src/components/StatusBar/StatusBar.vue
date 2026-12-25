@@ -95,11 +95,21 @@
         class="status-item zoom-display"
         :title="t('statusBar.zoomLevel')"
       >
-        <Icon
-          name="zoom-in"
-          size="sm"
-        />
-        <span>{{ zoom }}%</span>
+        <button
+          class="zoom-btn"
+          title="缩小"
+          @click.stop="prefsStore.zoomOut()"
+        >−</button>
+        <span
+          class="zoom-value"
+          title="点击重置为 100%"
+          @click.stop="prefsStore.resetZoom()"
+        >{{ zoom }}%</span>
+        <button
+          class="zoom-btn"
+          title="放大"
+          @click.stop="prefsStore.zoomIn()"
+        >+</button>
       </span>
     </div>
   </div>
@@ -306,6 +316,35 @@ function toggleViewMode() {
   }
 
   &.zoom-display {
+    gap: 2px;
+
+    .zoom-btn {
+      border: none;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      width: 16px;
+      height: 16px;
+      line-height: 1;
+      padding: 0;
+      border-radius: 3px;
+      font-size: 13px;
+
+      &:hover {
+        background: var(--sidebar-hover-bg, rgba(255, 255, 255, 0.12));
+      }
+    }
+
+    .zoom-value {
+      min-width: 34px;
+      text-align: center;
+      cursor: pointer;
+
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+
     padding: 2px 6px;
     border-radius: 4px;
     transition: all 0.15s;

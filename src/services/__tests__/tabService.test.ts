@@ -118,4 +118,16 @@ describe('TabService saveFile 保存往返竞态', () => {
     expect(store.getTab('a')?.filePath).toBe('/docs/new.md')
     expect(store.getTab('a')?.isDirty).toBe(true)
   })
+  // 干净文件按 Ctrl+S 不应落盘：flush 出来的内容会被 Crepe 序列化归一化
+  // （`-`→`*`、列表项插空行、转义下划线），写回去等于制造无意义 diff。
+  it('内容未变更：不读编辑器、不写盘', async () => {
+    const store = useTabsStore()
+    store.addTab(makeTab({ id: 'a', isDirty: false }))
+
+    const ok = await new TabService().saveFile('a')
+
+    expect(ok).toBe(true)
+    expect(mocks.getMarkdown).not.toHaveBeenCalled()
+    expect(mocks.saveFile).not.toHaveBeenCalled()
+  })
 })

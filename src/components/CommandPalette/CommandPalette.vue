@@ -19,7 +19,6 @@
           @keydown.enter="executeSelected"
           @keydown.down.prevent="selectNext"
           @keydown.up.prevent="selectPrevious"
-          @keydown.escape="close"
         >
       </div>
       <div
@@ -68,7 +67,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import { executeCommand, getCommand } from '@/commands'
 import { COMMANDS, CATEGORY_LABELS } from '@/commands/registry'
 import { formatKeybinding } from '@/commands/types'
@@ -185,9 +184,9 @@ function scrollToSelected() {
 
 // 执行选中的命令
 function executeSelected() {
+  // 关闭统一由 executeCommandHandler 在成功后完成，避免重复 emit close
   if (selectedId.value) {
     executeCommandHandler(selectedId.value)
-    close()
   }
 }
 
@@ -206,6 +205,19 @@ function close() {
   emit('close')
 }
 
+// 过滤结果变化后，选中项必须仍落在可见列表内。
+// 否则用户输入关键词过滤后按回车，执行的会是过滤前那条已经看不见的命令
+// （曾导致「输入『侧边栏』却新建了文件」）。sync 保证同一帧内回车用的是新选中项。
+watch(filteredCommands, (list) => {
+  if (list.length === 0) {
+    selectedId.value = ''
+    return
+  }
+  if (!list.some(cmd => cmd.id === selectedId.value)) {
+    selectedId.value = list[0].id
+  }
+}, { flush: 'sync' })
+
 // 监听显示状态
 watch(() => props.visible, (visible) => {
   if (visible) {
@@ -218,23 +230,6 @@ watch(() => props.visible, (visible) => {
   }
 })
 
-// 键盘事件
-function handleGlobalKeydown(e: KeyboardEvent) {
-  if (e.ctrlKey || e.metaKey) {
-    if (e.shiftKey && e.key.toLowerCase() === 'p') {
-      e.preventDefault()
-      emit('close')
-    }
-  }
-}
-
-onMounted(() => {
-  document.addEventListener('keydown', handleGlobalKeydown)
-})
-
-onUnmounted(() => {
-  document.removeEventListener('keydown', handleGlobalKeydown)
-})
 </script>
 
 <style scoped>

@@ -16,6 +16,22 @@ export class CreateTab {
   ) {}
 
   async execute(options: CreateTabOptions = {}): Promise<Tab> {
+    // 0. 同一文件只允许一个 tab。
+    // 双击文件树、连点最近文件、并发打开都会对同一路径重复调用本用例；
+    // 调用方各自查重无法防住「都在 readFile 途中」的并发，
+    // 因此在这里做最终收敛：已存在则切换过去并复用原 tab。
+    if (options.filePath) {
+      const existing = this.tabRepository.findTabByFilePath(options.filePath)
+      if (existing) {
+        const previousTabId = this.tabRepository.getActiveTabId()
+        this.tabRepository.setActiveTab(existing.id)
+        if (previousTabId && previousTabId !== existing.id) {
+          this.eventBus.emit('app:tab:switched', { tabId: existing.id, previousTabId })
+        }
+        return existing
+      }
+    }
+
     // 1. 生成 ID
     const id = generateUUID()
     const filePath = options.filePath || null

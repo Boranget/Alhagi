@@ -229,6 +229,9 @@ export function useWorkspaceSearch(bus?: IEventBus) {
     } else {
       results.value = []
     }
+    // 单文件范围此前只写 results、不写计数，侧栏头部会显示「0 处匹配」但下面列着命中项。
+    // searchStore 是引擎共享计数，这里的结果本来就是本次查询的全集，直接同步过去。
+    setEngineMatches(matches.length, matches.length > 0 ? 0 : -1)
     isSearching.value = false
   }
 

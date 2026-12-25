@@ -129,7 +129,7 @@
         class="results-list"
       >
         <div class="results-count">
-          {{ results.length }} {{ t('common.openFile') }}，{{ totalMatches }} 处匹配
+          {{ results.length }} 个文件，{{ totalMatches }} 处匹配
         </div>
         <div
           v-for="result in results"

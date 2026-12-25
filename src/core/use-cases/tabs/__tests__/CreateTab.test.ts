@@ -151,4 +151,31 @@ describe('CreateTab', () => {
       expect(tab.viewMode).toBe('wysiwyg')
     })
   })
+
+  // ============================================================
+  // 同一路径去重：双击文件树会并发触发两次打开，重复 insert 会产生重复标签页
+  // ============================================================
+  describe('同一文件路径去重', () => {
+    it('已存在同路径 tab 时不新建，直接切回去', async () => {
+      const existing = { id: 'tab-existing', filePath: '/docs/a.md', title: 'a' } as never
+      vi.mocked(mockTabRepository.findTabByFilePath).mockReturnValue(existing as never)
+      vi.mocked(mockTabRepository.getActiveTabId).mockReturnValue('tab-other')
+
+      const result = await createTab.execute({ filePath: '/docs/a.md', content: 'x' })
+
+      expect(result).toBe(existing)
+      expect(mockTabRepository.insert).not.toHaveBeenCalled()
+      expect(mockTabRepository.setActiveTab).toHaveBeenCalledWith('tab-existing')
+      expect(mockEventBus.emit).toHaveBeenCalledWith('app:tab:switched', {
+        tabId: 'tab-existing',
+        previousTabId: 'tab-other',
+      })
+    })
+
+    it('无 filePath 的新建 tab 不做去重', async () => {
+      await createTab.execute({ title: '未命名' })
+      expect(mockTabRepository.findTabByFilePath).not.toHaveBeenCalled()
+      expect(mockTabRepository.insert).toHaveBeenCalled()
+    })
+  })
 })
