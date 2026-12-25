@@ -272,7 +272,14 @@ export const usePreferencesStore = defineStore('preferences', () => {
         )
       })
     } else {
-      applyPatch({ [key]: plainValue } as Partial<Preferences>)
+      if (plainValue === undefined) {
+        // applyPatch 会跳过 undefined（它服务于 IPC 增量补丁，缺省字段不应覆盖），
+        // 但 setOne 的显式 undefined 语义是「清除该字段」（如 clearSession）。
+        const target = refMap[key]
+        if (target) (target as { value: unknown }).value = undefined
+      } else {
+        applyPatch({ [key]: plainValue } as Partial<Preferences>)
+      }
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(getAllPreferences()))
       } catch { /* 配额满等故障静默 */ }

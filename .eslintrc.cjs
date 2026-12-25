@@ -40,6 +40,24 @@ module.exports = {
   },
   overrides: [
     {
+      // 核心层必须保持框架无关：只能依赖 Port 接口与实体。
+      // 该规则在本层当前 0 违规，因此直接定为 error，防止后续退化。
+      files: ['src/core/**/*.ts'],
+      rules: {
+        'no-restricted-imports': ['error', {
+          paths: [{
+            name: '@/events/eventBus',
+            message: 'core 层不得直接使用事件总线，请通过 IEventBus 端口注入'
+          }],
+          patterns: [
+            { group: ['@/stores', '@/stores/*'], message: 'core 层不得依赖 Vue store，请通过 Repository 端口' },
+            { group: ['pinia'], message: 'core 层必须框架无关，不得依赖 Pinia' },
+            { group: ['vue'], message: 'core 层必须框架无关，不得依赖 Vue' }
+          ]
+        }]
+      }
+    },
+    {
       files: ['src/components/**/*.vue'],
       rules: {
         // 组件层仅强制事件总线边界（error）；store 直连遵循全局 warn——
