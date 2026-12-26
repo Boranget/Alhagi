@@ -32,9 +32,10 @@ export function containsPoint(
 
 /**
  * 选择鼠标下的窗口：
- *   1. 优先「其他可接收 tab 的文档窗口」（边界重叠也能合并）
- *   2. 其次本窗口
- *   3. 再次不可接收的窗口（设置窗等），调用方应忽略而不是新建窗口
+ *   1. 不可接收 tab 的窗口（设置窗等）优先阻断：它们可能叠在文档窗口上方，
+ *      无法可靠判断 z-order 时，宁可不合并，也不能把 tab 送进背后的窗口。
+ *   2. 其他可接收 tab 的文档窗口（边界重叠也能合并）
+ *   3. 本窗口
  *   4. 都不在 → null（桌面，调用方据此创建新窗口）
  */
 export function pickWindowDropTarget(
@@ -45,14 +46,15 @@ export function pickWindowDropTarget(
 ): WindowDropTarget | null {
   const atPoint = windows.filter(w => w.visible && !w.minimized && containsPoint(w.bounds, point))
 
+  // 设置窗等不可接收 tab 的窗口可能压住文档窗口；没有可靠的 z-order 时优先阻断。
+  const untracked = atPoint.find(w => w.id !== senderId && !trackedIds.has(w.id))
+  if (untracked) return { id: untracked.id, isSelf: false, mergeable: false }
+
   const otherMergeable = atPoint.find(w => w.id !== senderId && trackedIds.has(w.id))
   if (otherMergeable) return { id: otherMergeable.id, isSelf: false, mergeable: true }
 
   const self = atPoint.find(w => w.id === senderId)
   if (self) return { id: self.id, isSelf: true, mergeable: false }
-
-  const other = atPoint.find(w => w.id !== senderId)
-  if (other) return { id: other.id, isSelf: false, mergeable: false }
 
   return null
 }

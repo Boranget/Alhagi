@@ -30,6 +30,16 @@ describe('pickWindowDropTarget', () => {
     expect(target).toEqual({ id: 9, isSelf: false, mergeable: false })
   })
 
+  it('设置窗与文档窗口重叠时优先阻断，避免合并到背后窗口', () => {
+    const target = pickWindowDropTarget(
+      { x: 700, y: 100 },
+      1,
+      [win(1, 0, 0), win(2, 600, 0), win(9, 650, 50, 300, 200)],
+      new Set([1, 2])
+    )
+    expect(target).toEqual({ id: 9, isSelf: false, mergeable: false })
+  })
+
   it('落在桌面 → null', () => {
     expect(pickWindowDropTarget({ x: 1500, y: 900 }, 1, [win(1, 0, 0), win(2, 600, 0)], new Set([1, 2]))).toBeNull()
   })
