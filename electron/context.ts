@@ -90,7 +90,7 @@ export class AppContext {
       return { success: true, data: true }
     })
 
-    // 渲染端命令面板/快捷键触发 main-only 命令（如 fullscreen/devTools/stickyNote）时，
+    // 渲染端命令面板/快捷键触发 main-only 命令（如 devTools/stickyNote）时，
     // 通过这一通道让主进程执行，与菜单 click 走同一份实现。
     ipcMain.handle(IPC_CHANNELS.COMMAND.EXECUTE_MAIN, (event, commandId: string) => {
       const handler = MAIN_PROCESS_COMMANDS[commandId]

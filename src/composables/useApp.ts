@@ -22,17 +22,10 @@ import { isLargeDocumentContent } from '@/utils/largeDocument'
 import { restoreDetachedTab, confirmTabTransferred } from '@/services/crossWindowTab'
 
 // 模块级闭包：多次 useApp() 调用共享同一份状态，但不在模块顶层暴露 ref
-let _isFullscreen: ReturnType<typeof ref<boolean>> | null = null
 let bootCleanup: (() => void) | null = null
-
-function getSharedFullscreenRef() {
-  if (!_isFullscreen) _isFullscreen = ref(false)
-  return _isFullscreen
-}
 
 export function useApp(bus?: IEventBus) {
   const eventBus = bus ?? defaultEventBus
-  const isFullscreen = getSharedFullscreenRef()
   const tabsStore = useTabsStore()
   const prefsStore = usePreferencesStore()
   const fileStore = useFileExplorerStore()
@@ -374,7 +367,6 @@ export function useApp(bus?: IEventBus) {
   provide('editorGateway', editorGateway)
 
   return {
-    isFullscreen,
     initializeApp
   }
 }

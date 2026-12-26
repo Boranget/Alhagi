@@ -116,7 +116,7 @@ export interface ElectronAPI {
    */
   rebuildMenu: (language: Language) => Promise<IPCResponse<boolean>>
   /**
-   * 让主进程执行 mainProcessCommands 表中的命令（如 fullscreen/devTools/stickyNote.window），
+   * 让主进程执行 mainProcessCommands 表中的命令（如 devTools/stickyNote.window），
    * 命令面板/快捷键触发时与菜单点击共用同一份主进程实现。
    * 命令 ID 不在表中返回 success=false。
    */

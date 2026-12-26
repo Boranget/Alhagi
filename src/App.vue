@@ -1,7 +1,7 @@
 <template>
   <div
     class="app-container"
-    :class="{ 'is-fullscreen': isFullscreen, 'is-sticky-note': isStickyNoteMode, 'is-immersive': isImmersiveMode }"
+    :class="{ 'is-sticky-note': isStickyNoteMode, 'is-immersive': isImmersiveMode }"
   >
     <div
       v-if="isImmersiveMode"
@@ -92,7 +92,7 @@ const layoutStore = useLayoutStore()
 const { tabCount } = storeToRefs(tabsStore)
 const { showSidebar, showTabBar, showStatusBar, isStickyNoteMode, isImmersiveMode } = storeToRefs(layoutStore)
 const prefsStore = usePreferencesStore()
-const { isFullscreen, initializeApp } = useApp()
+const { initializeApp } = useApp()
 const inputDialog = useInputDialog()
 const selectDialog = useSelectDialog()
 
