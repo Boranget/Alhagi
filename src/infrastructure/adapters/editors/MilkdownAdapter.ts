@@ -146,9 +146,10 @@ export class MilkdownAdapter implements IEditorProvider {
   }
 
   getActiveEditor(): 'crepe' | 'codemirror' | null {
-    const mode = this.getViewMode()
-    if (mode === 'source') return 'codemirror'
-    return 'crepe'
+    const side = this.pool.getActiveEditorSide()
+    if (side === 'cm') return 'codemirror'
+    if (side === 'crepe') return 'crepe'
+    return null
   }
 
   getScrollContainer(): HTMLElement | null {

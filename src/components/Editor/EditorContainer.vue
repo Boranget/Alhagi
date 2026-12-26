@@ -64,6 +64,14 @@ const editorWrapper = ref<HTMLElement | null>(null)
 const floatingSearchRef = ref<InstanceType<typeof FloatingSearch> | null>(null)
 
 const currentMode = ref<ViewMode>('wysiwyg')
+// 分屏下最后聚焦的一侧：决定 Ctrl+F 搜索目标与关闭搜索后焦点去向。
+const activeSide = ref<'crepe' | 'cm'>('crepe')
+const onEditorFocusIn = (event: FocusEvent) => {
+  const target = event.target as HTMLElement | null
+  if (!target || !editorWrapper.value?.contains(target)) return
+  if (target.closest('.tab-editor-cm')) activeSide.value = 'cm'
+  else if (target.closest('.tab-editor-crepe')) activeSide.value = 'crepe'
+}
 const unsubscribes: (() => void)[] = []
 /** 大文档提示去重：同一 tab 只在首次创建实例时提示一次 */
 const largeDocumentNotified = new Set<string>()
@@ -94,13 +102,21 @@ provideViewerSearchSlot(viewerSearchSlot)
 const searchService = computed(() => {
   // 辅助 viewer tab：搜索路由到 viewer 注册的服务，而非被覆盖层遮住的主编辑器
   if (!useEditorShell.value) return viewerSearchSlot.value
-  // 多实例架构下，搜索服务基于当前活动编辑器
-  if (currentMode.value === 'wysiwyg' || currentMode.value === 'split') {
-    return new CrepeSearchService(() => editorCtx.getView())
-  }
   // 源码模式：使用 CM 搜索服务
   if (currentMode.value === 'source') {
     return editorCtx.getCMSearchService()
+  }
+  // 分屏：跟随最后聚焦的一侧；否则在源码侧按 Ctrl+F 却高亮 WYSIWYG 侧，
+  // 关闭搜索后焦点还会被抢到 Crepe。
+  if (currentMode.value === 'split') {
+    if (activeSide.value === 'cm') {
+      const cmSearch = editorCtx.getCMSearchService()
+      if (cmSearch) return cmSearch
+    }
+    return new CrepeSearchService(() => editorCtx.getView())
+  }
+  if (currentMode.value === 'wysiwyg') {
+    return new CrepeSearchService(() => editorCtx.getView())
   }
   return null
 })
@@ -211,7 +227,13 @@ unsubscribes.push(unsubscribeViewModeChanged)
 // 生命周期
 // ============================================================
 
+watch(currentMode, (mode) => {
+  if (mode === 'source') activeSide.value = 'cm'
+  else if (mode === 'wysiwyg') activeSide.value = 'crepe'
+})
+
 onMounted(async () => {
+  document.addEventListener('focusin', onEditorFocusIn)
   if (editorWrapper.value) {
     try {
       await editorCtx.initWrapper(editorWrapper.value)

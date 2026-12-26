@@ -1248,6 +1248,11 @@ export class EditorPool {
    * 命令驱动 undo/redo 的目标侧。与键盘路径（keybinding 放行给聚焦编辑器）
    * 使用同一判定：source/wysiwyg 按模式，split 按焦点/最后聚焦侧。
    */
+  getActiveEditorSide(): HistorySide | null {
+    const instance = this.activeTabId ? this.instances.get(this.activeTabId) : null
+    return instance ? this.historySide(instance) : null
+  }
+
   private historySide(instance: TabEditorInstance): HistorySide {
     const active = document.activeElement
     return resolveHistorySide({
@@ -1293,7 +1298,12 @@ export class EditorPool {
   focus(): void {
     const instance = this.activeTabId ? this.instances.get(this.activeTabId) : null
     if (!instance) return
-    if (instance.viewMode === 'source') {
+    // 分屏下回到最后聚焦的一侧；此前固定 focus Crepe，导致在源码侧
+    // 按 Ctrl+F 再关闭搜索后光标被抢到右侧。
+    const targetSide = instance.viewMode === 'split'
+      ? this.historySide(instance)
+      : (instance.viewMode === 'source' ? 'cm' : 'crepe')
+    if (targetSide === 'cm') {
       instance.cmView?.focus()
       return
     }

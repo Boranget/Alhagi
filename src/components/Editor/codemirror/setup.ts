@@ -237,9 +237,10 @@ const onCodeMirrorUpdate = debounce(
   (...args: unknown[]) => {
     const onChange = args[0] as (getString: () => string) => void
     const viewUpdate = args[1] as ViewUpdate
-    if (!viewUpdate.view.hasFocus) {
-      return
-    }
+    // 不能按 hasFocus 过滤：Ctrl+F 的替换是在搜索框里触发的，CM 在防抖
+    // 落地时已经没有焦点；旧代码会把这种真实文档变更丢掉（源码/分屏里
+    // 替换后不脏、不写回权威，切模式才靠 flush 补上）。外部同步事务已由
+    // ExternalChange 注解排除，不靠焦点判断。
     const getString = () => viewUpdate.state.doc.toString()
     onChange(getString)
   },

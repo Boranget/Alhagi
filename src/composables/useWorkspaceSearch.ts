@@ -49,6 +49,37 @@ export function useWorkspaceSearch(bus?: IEventBus) {
   const fileStore = useFileExplorerStore()
   const searchStore = useSearchStore()
   const searchService = useSearch()
+
+  // 侧栏搜索不在 EditorContainer 的 provide 作用域内，searchService 恒为 null。
+  // 这里按当前活动编辑器动态解析搜索服务，保证侧栏在源码/分屏/所见即所得
+  // 下都能真正高亮和替换，而不是只有结果列表。
+  let lastCmSearchService: SearchService | null = null
+  let lastCrepeSearchService: SearchService | null = null
+
+  function getActiveSearchService(): SearchService | null {
+    if (searchService.value) return searchService.value
+    const tab = tabsStore.activeTab
+    if (!tab || tab.fileType !== 'editor') return null
+    try {
+      const gateway = getEditorServiceGateway()
+      if (gateway.getActiveEditor() === 'codemirror') {
+        lastCmSearchService = gateway.getCMSearchService()
+        return lastCmSearchService
+      }
+      lastCrepeSearchService = new CrepeSearchService(() => gateway.getView())
+      return lastCrepeSearchService
+    } catch {
+      return null
+    }
+  }
+
+  function clearEditorSearch(): void {
+    searchService.value?.clear()
+    lastCmSearchService?.clear()
+    lastCrepeSearchService?.clear()
+    lastCmSearchService = null
+    lastCrepeSearchService = null
+  }
   const toast = useToast()
   const tabService = useTabService()
 
@@ -110,17 +141,22 @@ export function useWorkspaceSearch(bus?: IEventBus) {
   }
 
   function updateEditorHighlight(select = true) {
-    // 未注入引擎（侧栏实例恒如此）：直接返回，绝不清共享计数——
-    // 否则共享后侧栏的空跑会清掉浮动框/引擎的真实计数。
-    if (!searchService.value) return
+    const service = getActiveSearchService()
+    // 无可用编辑器（图片/纯文本 viewer 等）：直接返回，绝不清共享计数。
+    if (!service) return
 
     if (!searchQuery.value.trim()) {
-      searchService.value.clear()
+      clearEditorSearch()
       setEngineMatches(0, 0)
       return
     }
 
-    const result = searchService.value.search({
+    // 分屏下切换了搜索目标侧：清掉另一侧上一次查询的装饰，避免两边
+    // 同时挂着新旧两套高亮（侧栏搜索没有关闭动作来统一清理）。
+    if (lastCmSearchService && lastCmSearchService !== service) lastCmSearchService.clear()
+    if (lastCrepeSearchService && lastCrepeSearchService !== service) lastCrepeSearchService.clear()
+
+    const result = service.search({
       search: searchQuery.value,
       caseSensitive: options.caseSensitive,
       wholeWord: options.wholeWord,
@@ -141,7 +177,7 @@ export function useWorkspaceSearch(bus?: IEventBus) {
    */
   function refreshAfterDocChange() {
     if (!searchQuery.value.trim() || searchScope.value !== 'file') return
-    if (searchService.value?.selfWritesStoreOnDocChange) return
+    if (getActiveSearchService()?.selfWritesStoreOnDocChange) return
     updateEditorHighlight(false)
   }
 
@@ -201,8 +237,8 @@ export function useWorkspaceSearch(bus?: IEventBus) {
       results.value = []
       if (searchScope.value === 'file') {
         // 计数归零必须以引擎为准：有引擎才清（clear+写共享态），无引擎不动
-        if (searchService.value) {
-          searchService.value.clear()
+        if (getActiveSearchService()) {
+          clearEditorSearch()
           setEngineMatches(0, 0)
         }
       } else {
@@ -340,8 +376,9 @@ export function useWorkspaceSearch(bus?: IEventBus) {
   function navigateNext() {
     acquireNavigateLock()
     if (searchScope.value === 'file') {
-      if (searchService.value) {
-        const result = searchService.value.findNext()
+      const service = getActiveSearchService()
+      if (service) {
+        const result = service.findNext()
         setEngineMatches(result.total, result.current)
       }
     } else {
@@ -354,8 +391,9 @@ export function useWorkspaceSearch(bus?: IEventBus) {
   function navigatePrev() {
     acquireNavigateLock()
     if (searchScope.value === 'file') {
-      if (searchService.value) {
-        const result = searchService.value.findPrev()
+      const service = getActiveSearchService()
+      if (service) {
+        const result = service.findPrev()
         setEngineMatches(result.total, result.current)
       }
     } else {
@@ -447,8 +485,9 @@ export function useWorkspaceSearch(bus?: IEventBus) {
 
   function replaceSingle() {
     if (searchScope.value === 'file') {
-      if (searchService.value) {
-        const result = searchService.value.replaceNext(replaceQuery.value)
+      const service = getActiveSearchService()
+      if (service) {
+        const result = service.replaceNext(replaceQuery.value)
         setEngineMatches(result.total, result.current)
         // replaceNext already recomputes matches and sets activeIndex correctly.
         // scheduleReplaceRefresh removed — it would overwrite activeIndex with 0.
@@ -467,8 +506,9 @@ export function useWorkspaceSearch(bus?: IEventBus) {
 
   function replaceAll() {
     if (searchScope.value === 'file') {
-      if (searchService.value) {
-        const result = searchService.value.replaceAll(replaceQuery.value)
+      const service = getActiveSearchService()
+      if (service) {
+        const result = service.replaceAll(replaceQuery.value)
         if (result.replaced > 0) {
           // Issue 2 fix: 等待 ProseMirror 内容同步后再重新搜索
           scheduleReplaceRefresh()
@@ -570,8 +610,8 @@ export function useWorkspaceSearch(bus?: IEventBus) {
     searchScope.value = scope
     if (searchQuery.value) {
       performSearch()
-      if (scope !== 'file' && searchService.value) {
-        searchService.value.clear()
+      if (scope !== 'file' && getActiveSearchService()) {
+        clearEditorSearch()
         setEngineMatches(0, 0)
       }
     }
@@ -585,8 +625,8 @@ export function useWorkspaceSearch(bus?: IEventBus) {
     }
     // Clear previous search state to reset active highlight
     if (searchQuery.value.trim()) {
-      searchService.value?.clear()
-      if (searchService.value) setEngineMatches(0, 0)
+      clearEditorSearch()
+      if (getActiveSearchService()) setEngineMatches(0, 0)
     }
   }
 
@@ -598,8 +638,8 @@ export function useWorkspaceSearch(bus?: IEventBus) {
     localCurrentMatchIndex.value = 0
     results.value = []
     expandedFiles.value.clear()
-    searchService.value?.clear()
-    if (searchService.value) setEngineMatches(0, 0)
+    clearEditorSearch()
+    if (getActiveSearchService()) setEngineMatches(0, 0)
   }
 
   const debouncedSearch = debounce(() => {
@@ -657,7 +697,7 @@ export function useWorkspaceSearch(bus?: IEventBus) {
 
   onUnmounted(() => {
     unsubscribeContentChanged?.()
-    searchService.value?.clear()
+    clearEditorSearch()
     if (navigateLockTimer) clearTimeout(navigateLockTimer)
     if (replaceRefreshTimer) clearTimeout(replaceRefreshTimer)
     if (linkResetTimer) clearTimeout(linkResetTimer)
