@@ -114,10 +114,17 @@ export class WindowManager {
     } else if (mode === 'sticky') {
       if (win.isFullScreen()) win.setFullScreen(false)
       win.setAlwaysOnTop(true)
+      // 便签窗口只有一个便签大小，原生菜单栏会挤占大半空间。
+      // 隐藏但保留 autoHide：按 Alt 仍可临时唤出菜单，快捷键不受影响。
+      win.setAutoHideMenuBar(true)
+      win.setMenuBarVisibility(false)
       win.setMinimumSize(STICKY_WINDOW_SIZE.width, STICKY_WINDOW_SIZE.height)
       win.setSize(STICKY_WINDOW_SIZE.width, STICKY_WINDOW_SIZE.height)
     } else {
       win.setAlwaysOnTop(false)
+      // 沉浸模式只保留正文；菜单栏同样让位给写作区域。
+      win.setAutoHideMenuBar(true)
+      win.setMenuBarVisibility(false)
       win.setFullScreen(true)
     }
 
