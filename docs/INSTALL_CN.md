@@ -52,11 +52,13 @@ chmod +x scripts/dev-cn.sh
 
 #### 1. 确定 Electron 版本
 
-查看 `package.json` 中的 electron 版本：
+以 `package.json` 为准（当前为 Electron 42.x）：
 
-```json
-"electron": "^29.1.4"
+```bash
+node -p "require('./package.json').devDependencies.electron"
 ```
+
+下载时请使用实际安装版本，不要使用文档里的旧版本号。
 
 #### 2. 下载二进制文件
 
@@ -189,15 +191,16 @@ npx electron . --no-sandbox
 
 ### Q: Electron 版本和 Node.js 版本不兼容
 
-A: 参考以下版本对应表：
+A: Electron 自带运行时，不要求系统 Node 与其完全一致。项目开发环境要求 Node.js 20+（推荐 22/24）；Electron 实际版本以 `package.json` 为准，可用 `npx electron --version` 查看。
 
-| Electron 版本 | Node.js 版本 | Chrome 版本 |
-|---------------|--------------|------------|
-| 29.x          | 18.x         | 122         |
-| 28.x          | 18.x         | 120         |
-| 27.x          | 18.17.x      | 118         |
-| 26.x          | 16.20.x      | 116         |
-| 25.x          | 16.16.x      | 114         |
+## 安装后验证
+
+```bash
+npm run typecheck
+npm run test:run
+npx vite build
+npx electron --version
+```
 
 ## 参考链接
 
