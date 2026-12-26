@@ -3,12 +3,13 @@ import { Decoration, DecorationSet } from '@milkdown/kit/prose/view'
 import type { EditorView } from '@milkdown/kit/prose/view'
 import type { Node } from '@milkdown/kit/prose/model'
 import { $prose } from '@milkdown/kit/utils'
-import { SearchQuery as CMSearchQuery } from '@codemirror/search'
 import type { SearchConfig } from '@/utils/search'
-import { expandRegexReplacement, isInvalidRegexQuery } from '@/utils/searchReplace'
+import { expandRegexReplacement } from '@/utils/searchReplace'
+import { findTextMatches, type SearchSpec } from './searchMatcher'
+import { commonMarksAt } from './replaceMarks'
 import type { SearchService, SearchResult, ReplaceResult } from './types'
 import { useSearchStore } from '@/stores/search'
-import { updateCodeBlockSearchQuery, clearAllCodeBlockSearch, updateAllCodeBlockSearch } from './codeBlockSearchHighlight'
+import { publishCodeBlockSearchState, clearAllCodeBlockSearch, updateCodeBlockSearchMatches, type GlobalCodeBlockMatch } from './codeBlockSearchHighlight'
 
 interface SearchQuery {
   search: string
@@ -36,21 +37,6 @@ interface SearchState {
   matches: MatchInfo[]
 }
 
-function createQueryRegex(query: SearchQuery): RegExp | null {
-  const search = query.search
-  if (!search) return null
-  if (query.regexp && isInvalidRegexQuery(search)) return null
-
-  let pattern = search
-  if (!query.regexp) pattern = pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  if (query.wholeWord) pattern = `\\b${pattern}\\b`
-
-  try {
-    return new RegExp(pattern, query.caseSensitive ? 'g' : 'gi')
-  } catch {
-    return null
-  }
-}
 
 export function findAllMatches(doc: Node, query: SearchQuery): MatchInfo[] {
   const matches: MatchInfo[] = []
@@ -62,35 +48,38 @@ export function findAllMatches(doc: Node, query: SearchQuery): MatchInfo[] {
     matches.push(info)
   }
 
-  const regex = createQueryRegex(query)
-  if (!regex) return matches
+  const spec: SearchSpec = query
 
   // Pass 1: 逐文本节点匹配（代码块内容也在这里命中；保留 codeBlockPmPos 供内嵌 CM 高亮）
   let currentCodeBlockPmPos: number | undefined
+  let queryError = false
   doc.descendants((node: Node, pos: number) => {
     if (node.type.name === 'code_block') {
       currentCodeBlockPmPos = pos
+    } else if (node.isBlock) {
+      // 离开代码块进入下一个块时必须复位，否则后面的正文命中会被错误
+      // 标记为“属于上一个代码块”，激活高亮会发错目标。
+      currentCodeBlockPmPos = undefined
     }
 
     if (node.isText && node.text) {
-      const text = node.text
-      let match: RegExpExecArray | null
-      regex.lastIndex = 0
-      while ((match = regex.exec(text)) !== null) {
-        if (match[0].length === 0) {
-          regex.lastIndex++
-          continue
-        }
+      const result = findTextMatches(node.text, spec)
+      if (result.error) {
+        queryError = true
+        return false
+      }
+      for (const range of result.matches) {
         addMatch({
-          from: pos + match.index,
-          to: pos + match.index + match[0].length,
-          match: query.regexp ? match : undefined,
+          from: pos + range.from,
+          to: pos + range.to,
+          match: range.match,
           matchStart: pos,
           codeBlockPmPos: currentCodeBlockPmPos,
         })
       }
     }
   })
+  if (queryError) return []
 
   // Pass 2: 同一文本块内跨 inline mark 拼接匹配。
   // ProseMirror 会把 "al**pha**" 拆成两个 text 节点；逐节点搜索会漏掉
@@ -115,21 +104,20 @@ export function findAllMatches(doc: Node, query: SearchQuery): MatchInfo[] {
     })
 
     if (!text) return false
-    let match: RegExpExecArray | null
-    regex.lastIndex = 0
-    while ((match = regex.exec(text)) !== null) {
-      if (match[0].length === 0) {
-        regex.lastIndex++
-        continue
-      }
-      if (match[0].includes(SEPARATOR)) continue
-      const from = posMap[match.index]
-      const to = posMap[match.index + match[0].length - 1] + 1
+    const result = findTextMatches(text, spec)
+    if (result.error) {
+      queryError = true
+      return false
+    }
+    for (const range of result.matches) {
+      if (text.substring(range.from, range.to).includes(SEPARATOR)) continue
+      const from = posMap[range.from]
+      const to = posMap[range.to - 1] + 1
       if (from === undefined || to === undefined) continue
       addMatch({
         from,
         to,
-        match: query.regexp ? match : undefined,
+        match: range.match,
         matchStart: pos,
         codeBlockPmPos: undefined,
       })
@@ -137,6 +125,7 @@ export function findAllMatches(doc: Node, query: SearchQuery): MatchInfo[] {
     return false
   })
 
+  if (queryError) return []
   matches.sort((a, b) => a.from - b.from || a.to - b.to)
   return matches
 }
@@ -247,6 +236,7 @@ export const searchPlugin = $prose(() => new Plugin<SearchState>({
         store.currentMatches = matches
         store.totalMatches = matches.length
         store.currentIndex = activeIndex
+        updateCodeBlockSearchMatches(matches, activeIndex)
         return newState
       }
 
@@ -260,6 +250,7 @@ export const searchPlugin = $prose(() => new Plugin<SearchState>({
         store.currentMatches = []
         store.totalMatches = 0
         store.currentIndex = -1
+        clearAllCodeBlockSearch()
         return newState
       }
 
@@ -333,13 +324,6 @@ export class CrepeSearchService implements SearchService {
     this.store.currentQuery = searchQuery
     this.store.currentMatches = matches
 
-    const cmSearchQuery = new CMSearchQuery({
-      search: searchQuery.search,
-      caseSensitive: searchQuery.caseSensitive,
-      wholeWord: searchQuery.wholeWord,
-      regexp: searchQuery.regexp,
-    })
-
     // Determine active index: preserve if query unchanged, else start from 0
     const pluginState = searchPluginKey.getState(state)
     let activeIndex = 0
@@ -367,21 +351,8 @@ export class CrepeSearchService implements SearchService {
       this.ensureMatchVisible(view, firstMatch.from)
     }
 
-    // Sync active match to code blocks
-    const activeMatch = matches[activeIndex]
-    if (activeMatch && activeMatch.codeBlockPmPos !== undefined) {
-      updateCodeBlockSearchQuery(
-        cmSearchQuery,
-        activeMatch.codeBlockPmPos,
-        activeMatch.from,
-        activeMatch.to,
-        view.dom,
-      )
-    } else {
-      updateAllCodeBlockSearch(cmSearchQuery, view.dom)
-    }
-
     view.dispatch(tr)
+    this.publishFromView(view)
 
     return {
       current: activeIndex,
@@ -401,6 +372,7 @@ export class CrepeSearchService implements SearchService {
       const tr = view.state.tr.setMeta(searchPluginKey, { type: 'clear' })
       view.dispatch(tr)
     }
+    clearAllCodeBlockSearch()
   }
 
   findNext(): SearchResult {
@@ -435,22 +407,7 @@ export class CrepeSearchService implements SearchService {
     view.dispatch(tr)
 
     this.ensureMatchVisible(view, nextMatch.from)
-
-    // Sync to code blocks
-    if (this.store.currentQuery) {
-      const q = this.store.currentQuery
-      if (nextMatch.codeBlockPmPos !== undefined) {
-        updateCodeBlockSearchQuery(
-          new CMSearchQuery({ search: q.search, caseSensitive: q.caseSensitive, wholeWord: q.wholeWord, regexp: q.regexp }),
-          nextMatch.codeBlockPmPos,
-          nextMatch.from,
-          nextMatch.to,
-          view.dom,
-        )
-      } else {
-        updateAllCodeBlockSearch(new CMSearchQuery({ search: q.search, caseSensitive: q.caseSensitive, wholeWord: q.wholeWord, regexp: q.regexp }), view.dom)
-      }
-    }
+    this.publishFromView(view)
 
     return {
       current: currentIndex,
@@ -490,22 +447,7 @@ export class CrepeSearchService implements SearchService {
     view.dispatch(tr)
 
     this.ensureMatchVisible(view, prevMatch.from)
-
-    // Sync to code blocks
-    if (this.store.currentQuery) {
-      const q = this.store.currentQuery
-      if (prevMatch.codeBlockPmPos !== undefined) {
-        updateCodeBlockSearchQuery(
-          new CMSearchQuery({ search: q.search, caseSensitive: q.caseSensitive, wholeWord: q.wholeWord, regexp: q.regexp }),
-          prevMatch.codeBlockPmPos,
-          prevMatch.from,
-          prevMatch.to,
-          view.dom,
-        )
-      } else {
-        updateAllCodeBlockSearch(new CMSearchQuery({ search: q.search, caseSensitive: q.caseSensitive, wholeWord: q.wholeWord, regexp: q.regexp }), view.dom)
-      }
-    }
+    this.publishFromView(view)
 
     return {
       current: currentIndex,
@@ -544,7 +486,12 @@ export class CrepeSearchService implements SearchService {
 
     // Single dispatch: replacement + find next match + set selection (tiptap replaceResult pattern)
     const tr = state.tr
-    tr.insertText(replacedText, match.from, match.to)
+    const marks = commonMarksAt(state.doc, match.from, match.to)
+    if (replacedText === '') {
+      tr.delete(match.from, match.to)
+    } else {
+      tr.replaceWith(match.from, match.to, state.schema.text(replacedText, marks))
+    }
 
     // Re-search the entire new document state
     const newMatches = findAllMatches(tr.doc, this.store.currentQuery)
@@ -565,23 +512,8 @@ export class CrepeSearchService implements SearchService {
 
     tr.setMeta(searchPluginKey, { type: 'set', query: this.store.currentQuery, activeIndex: newCurrentIndex, matches: newMatches })
 
-    // Sync to code blocks
-    if (newMatches.length > 0) {
-      const nextMatch = newMatches[newCurrentIndex]
-      if (this.store.currentQuery && nextMatch.codeBlockPmPos !== undefined) {
-        updateCodeBlockSearchQuery(
-          new CMSearchQuery({ search: this.store.currentQuery.search, caseSensitive: this.store.currentQuery.caseSensitive, wholeWord: this.store.currentQuery.wholeWord, regexp: this.store.currentQuery.regexp }),
-          nextMatch.codeBlockPmPos,
-          nextMatch.from,
-          nextMatch.to,
-          view.dom,
-        )
-      } else if (this.store.currentQuery) {
-        updateAllCodeBlockSearch(new CMSearchQuery({ search: this.store.currentQuery.search, caseSensitive: this.store.currentQuery.caseSensitive, wholeWord: this.store.currentQuery.wholeWord, regexp: this.store.currentQuery.regexp }), view.dom)
-      }
-    }
-
     view.dispatch(tr)
+    this.publishFromView(view)
 
     return {
       current: newCurrentIndex,
@@ -621,9 +553,10 @@ export class CrepeSearchService implements SearchService {
         ? expandRegexReplacement(replacement, match.match)
         : replacement
 
+      const marks = commonMarksAt(initialState.doc, match.from, match.to)
       tr = replacedText === ''
         ? tr.delete(match.from, match.to)
-        : tr.replaceWith(match.from, match.to, initialState.schema.text(replacedText))
+        : tr.replaceWith(match.from, match.to, initialState.schema.text(replacedText, marks))
       replacedCount++
 
       if (replacedCount > 10000) {
@@ -633,9 +566,40 @@ export class CrepeSearchService implements SearchService {
 
     if (replacedCount > 0) {
       view.dispatch(tr)
+      this.publishFromView(view)
     }
 
     return { replaced: replacedCount }
+  }
+
+  /**
+   * 把当前插件状态里的代码块命中发布给内嵌 CodeMirror。
+   * 每次 search/find/replace 后调用，快照会同步到所有已注册代码块；
+   * 懒创建/滚动回收后的代码块注册时也会主动拉取这份快照。
+   */
+  private publishFromView(view: EditorView): void {
+    const state = searchPluginKey.getState(view.state)
+    if (!state?.query || state.matches.length === 0) {
+      publishCodeBlockSearchState(null)
+      return
+    }
+
+    const matches: GlobalCodeBlockMatch[] = []
+    state.matches.forEach((match, index) => {
+      if (match.codeBlockPmPos === undefined) return
+      matches.push({
+        from: match.from,
+        to: match.to,
+        codeBlockPmPos: match.codeBlockPmPos,
+        index,
+      })
+    })
+
+    publishCodeBlockSearchState({
+      ownerView: view,
+      matches,
+      activeIndex: state.activeIndex,
+    })
   }
 
   private ensureMatchVisible(view: EditorView, pos: number): void {

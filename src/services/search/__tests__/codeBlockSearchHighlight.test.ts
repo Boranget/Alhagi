@@ -1,59 +1,110 @@
 import { describe, expect, it, vi } from 'vitest'
-import { SearchQuery } from '@codemirror/search'
-import type { EditorView } from '@codemirror/view'
+import type { EditorView as CmEditorView } from '@codemirror/view'
+import type { EditorView as PmEditorView } from '@milkdown/kit/prose/view'
 import {
   clearAllCodeBlockSearch,
+  publishCodeBlockSearchState,
   registerCodeBlock,
-  updateAllCodeBlockSearch,
-  updateCodeBlockSearchQuery,
+  type BlockLocation,
+  type CodeBlockSearchSnapshot,
 } from '../codeBlockSearchHighlight'
 
-function fakeView(dom: HTMLElement): EditorView {
-  return { dom, dispatch: vi.fn() } as unknown as EditorView
+function cmView(dom: HTMLElement): { view: CmEditorView; dispatch: ReturnType<typeof vi.fn> } {
+  const dispatch = vi.fn()
+  return { view: { dom, dispatch } as unknown as CmEditorView, dispatch }
 }
 
-function setup() {
-  const ownerA = document.createElement('div')
-  const ownerB = document.createElement('div')
-  const domA1 = document.createElement('div')
-  const domB1 = document.createElement('div')
-  ownerA.appendChild(domA1)
-  ownerB.appendChild(domB1)
-  const viewA = fakeView(domA1)
-  const viewB = fakeView(domB1)
-  const getPosA = vi.fn(() => 5)
-  const getPosB = vi.fn(() => 5)
-  registerCodeBlock(getPosA, viewA)
-  registerCodeBlock(getPosB, viewB)
-  return { ownerA, ownerB, viewA, viewB, getPosA, getPosB }
+function locator(ownerView: PmEditorView, blockPos = 5, contentStart = 6): () => BlockLocation {
+  return () => ({ ownerView, blockPos, contentStart })
 }
 
-const q = new SearchQuery({ search: 'foo' })
+function effectState(dispatch: ReturnType<typeof vi.fn>) {
+  const call = dispatch.mock.calls[dispatch.mock.calls.length - 1]?.[0] as
+    | { effects: { value: { matches: Array<{ from: number; to: number }>; activeIndex: number } } }
+    | undefined
+  return call?.effects?.value
+}
 
-describe('codeBlockSearchHighlight owner 过滤', () => {
-  it('updateAllCodeBlockSearch 只分发给 owner 编辑器下的 view', () => {
-    const { ownerA, ownerB, viewA, viewB } = setup()
-    updateAllCodeBlockSearch(q, ownerA)
-    expect(viewA.dispatch).toHaveBeenCalledTimes(1)
-    expect(viewB.dispatch).not.toHaveBeenCalled()
-    updateAllCodeBlockSearch(q, ownerB)
-    expect(viewB.dispatch).toHaveBeenCalledTimes(1)
+describe('codeBlockSearchHighlight — 快照分发与注册拉取', () => {
+  it('只把命中发给 owner 编辑器下的代码块，并换算成本地偏移', () => {
+    const ownerA = {} as PmEditorView
+    const ownerB = {} as PmEditorView
+    const a = cmView(document.createElement('div'))
+    const b = cmView(document.createElement('div'))
+    registerCodeBlock(a.view, locator(ownerA))
+    registerCodeBlock(b.view, locator(ownerB))
+    a.dispatch.mockClear()
+    b.dispatch.mockClear()
+
+    const snapshot: CodeBlockSearchSnapshot = {
+      ownerView: ownerA,
+      matches: [{ from: 7, to: 10, codeBlockPmPos: 5, index: 0 }],
+      activeIndex: 0,
+    }
+    publishCodeBlockSearchState(snapshot)
+
+    expect(effectState(a.dispatch)).toEqual({
+      matches: [{ from: 1, to: 4 }],
+      activeIndex: 0,
+    })
+    expect(effectState(b.dispatch)).toEqual({ matches: [], activeIndex: -1 })
   })
 
-  it('PM 位置撞号时 active 只落在 owner 的代码块，非 owner 的 getPos 不被求值', () => {
-    const { ownerA, viewA, viewB, getPosA, getPosB } = setup()
-    updateCodeBlockSearchQuery(q, 5, 0, 3, ownerA)
-    expect(getPosA).toHaveBeenCalled()
-    expect(getPosB).not.toHaveBeenCalled()
-    expect(viewA.dispatch).toHaveBeenCalledTimes(2)
-    expect(viewB.dispatch).not.toHaveBeenCalled()
+  it('同位置不同 owner 的代码块不会串 active', () => {
+    const ownerA = {} as PmEditorView
+    const ownerB = {} as PmEditorView
+    const a = cmView(document.createElement('div'))
+    const b = cmView(document.createElement('div'))
+    registerCodeBlock(a.view, locator(ownerA, 5, 6))
+    registerCodeBlock(b.view, locator(ownerB, 5, 6))
+    a.dispatch.mockClear()
+    b.dispatch.mockClear()
+
+    publishCodeBlockSearchState({
+      ownerView: ownerA,
+      matches: [
+        { from: 7, to: 9, codeBlockPmPos: 5, index: 0 },
+        { from: 12, to: 15, codeBlockPmPos: 5, index: 1 },
+      ],
+      activeIndex: 1,
+    })
+
+    expect(effectState(a.dispatch)).toEqual({
+      matches: [{ from: 1, to: 3 }, { from: 6, to: 9 }],
+      activeIndex: 1,
+    })
+    expect(effectState(b.dispatch)).toEqual({ matches: [], activeIndex: -1 })
   })
 
-  it('clearAllCodeBlockSearch 仍是全局清除', () => {
-    const { ownerA, viewA, viewB } = setup()
+  it('代码块在搜索打开后才注册时，注册即拉取当前快照（懒创建/回收重建）', () => {
+    const owner = {} as PmEditorView
+    publishCodeBlockSearchState({
+      ownerView: owner,
+      matches: [{ from: 20, to: 24, codeBlockPmPos: 18, index: 2 }],
+      activeIndex: 2,
+    })
+
+    const late = cmView(document.createElement('div'))
+    registerCodeBlock(late.view, locator(owner, 18, 19))
+
+    expect(effectState(late.dispatch)).toEqual({
+      matches: [{ from: 1, to: 5 }],
+      activeIndex: 0,
+    })
+  })
+
+  it('clearAllCodeBlockSearch 清空所有已注册代码块', () => {
+    const owner = {} as PmEditorView
+    const a = cmView(document.createElement('div'))
+    const b = cmView(document.createElement('div'))
+    registerCodeBlock(a.view, locator(owner))
+    registerCodeBlock(b.view, locator(owner))
+    a.dispatch.mockClear()
+    b.dispatch.mockClear()
+
     clearAllCodeBlockSearch()
-    expect(viewA.dispatch).toHaveBeenCalledTimes(1)
-    expect(viewB.dispatch).toHaveBeenCalledTimes(1)
-    expect(ownerA.contains(viewA.dom)).toBe(true)
+
+    expect(effectState(a.dispatch)).toEqual({ matches: [], activeIndex: -1 })
+    expect(effectState(b.dispatch)).toEqual({ matches: [], activeIndex: -1 })
   })
 })

@@ -32,6 +32,7 @@ import { computeSyncedScrollTop } from '@/utils/splitScrollSync'
 import { createCodeMirrorView, updateEditorTheme, ExternalChange, EditorView, type ThemeType } from '@/components/Editor/codemirror/setup'
 import type { EditorView as ProseMirrorEditorView } from '@milkdown/kit/prose/view'
 import { startDocumentSync, type DocumentSync } from './documentSync'
+import { registerEditorView, unregisterEditorView } from '@/services/search/editorViewRegistry'
 import { resolveHistorySide, type HistorySide } from './historySide'
 import { CodeMirrorSearchService, searchPlugin } from '@/services/search'
 import type { SearchService } from '@/services/search/types'
@@ -69,6 +70,8 @@ interface TabEditorInstance {
   compositionApplyPending: boolean
   /** 分屏滚动同步的短暂锁：避免 A 程序化滚动 B 又反弹回 A */
   splitScrollLock: number | null
+  /** Crepe 的 ProseMirror view；注册到搜索代码块定位表，销毁时注销 */
+  pmView: ProseMirrorEditorView | null
 }
 
 // ============================================================
@@ -300,6 +303,7 @@ export class EditorPool {
       lastFocusedEditor: null,
       compositionApplyPending: false,
       splitScrollLock: null,
+      pmView: null,
     }
 
     // 焦点归属追踪：undo/redo 命令（菜单/命令面板）点击后 activeElement
@@ -313,6 +317,20 @@ export class EditorPool {
           view.dom.addEventListener('focusin', () => {
             instance.lastFocusedEditor = 'crepe'
           })
+        })
+      } catch {
+        // ignore
+      }
+    }
+
+    if (crepe) {
+      try {
+        crepe.editor.action((ctx) => {
+          const view = ctx.get(editorViewCtx)
+          if (view) {
+            instance.pmView = view
+            registerEditorView(view)
+          }
         })
       } catch {
         // ignore
@@ -363,6 +381,11 @@ export class EditorPool {
     // 停止文档同步（watch + commit 通道）
     instance.docSync?.stop()
     instance.docSync = null
+
+    if (instance.pmView) {
+      unregisterEditorView(instance.pmView)
+      instance.pmView = null
+    }
 
     // 销毁 Crepe
     if (instance.crepe) {

@@ -1,200 +1,255 @@
-import { RangeSetBuilder, StateEffect, StateField, type EditorState, type Extension } from '@codemirror/state'
-import { Decoration, DecorationSet, EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view'
-import { SearchQuery } from '@codemirror/search'
+import { RangeSetBuilder, StateEffect, StateField, type Extension } from '@codemirror/state'
+import { Decoration, DecorationSet, EditorView as CmEditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view'
+import type { EditorView as PmEditorView } from '@milkdown/kit/prose/view'
+import { findEditorViewForDom } from './editorViewRegistry'
 
-interface CodeBlockSearchState {
-  query: SearchQuery | null
-  decorations: DecorationSet
+export interface BlockLocation {
+  ownerView: PmEditorView
+  /** 代码块节点在 ProseMirror 文档中的起始位置。 */
+  blockPos: number
+  /** 代码块内容的起始位置（本地偏移 0 对应的 PM 位置）。 */
+  contentStart: number
 }
 
-const codeBlockSearchEffect = StateEffect.define<{ query: SearchQuery | null; activeFrom: number; activeTo: number }>()
+interface BlockSearchState {
+  matches: Array<{ from: number; to: number }>
+  activeIndex: number
+}
+
+const setBlockSearchState = StateEffect.define<BlockSearchState>()
+
+const emptyBlockState: BlockSearchState = { matches: [], activeIndex: -1 }
 
 const searchMatchMark = Decoration.mark({ class: 'cm-searchMatch' })
 const selectedSearchMatchMark = Decoration.mark({ class: 'cm-searchMatch cm-searchMatch-selected' })
 
-const codeBlockSearchTheme = EditorView.baseTheme({
+const codeBlockSearchTheme = CmEditorView.baseTheme({
   '&light .cm-searchMatch': { backgroundColor: '#ffff0054' },
   '&dark .cm-searchMatch': { backgroundColor: '#00ffff8a' },
   '&light .cm-searchMatch-selected': { backgroundColor: '#ff6a0054' },
   '&dark .cm-searchMatch-selected': { backgroundColor: '#ff00ff8a' },
 })
 
-function buildSearchDecorations(state: EditorState, query: SearchQuery | null, activeFrom: number, activeTo: number): DecorationSet {
-  if (!query || !query.valid) return Decoration.none
-
+function buildSearchDecorations(view: CmEditorView, matches: BlockSearchState['matches'], activeIndex: number): DecorationSet {
+  if (matches.length === 0) return Decoration.none
   const builder = new RangeSetBuilder<Decoration>()
-  const cursor = query.getCursor(state)
-  for (let next = cursor.next(); !next.done; next = cursor.next()) {
-    const isActive = next.value.from === activeFrom && next.value.to === activeTo
-    builder.add(next.value.from, next.value.to, isActive ? selectedSearchMatchMark : searchMatchMark)
+  let rangeIndex = 0
+  for (let i = 0; i < matches.length; i++) {
+    const match = matches[i]
+    while (rangeIndex < view.visibleRanges.length && view.visibleRanges[rangeIndex].to <= match.from) {
+      rangeIndex++
+    }
+    if (rangeIndex >= view.visibleRanges.length) break
+    if (match.to < view.visibleRanges[rangeIndex].from) continue
+    builder.add(match.from, match.to, i === activeIndex ? selectedSearchMatchMark : searchMatchMark)
   }
   return builder.finish()
 }
 
-// --- Registry: CodeMirror EditorView → getPos function ---
-// 存 getPos 函数而非数字，文档编辑后位置自动更新
-const registeredViews = new Map<EditorView, () => number>()
-
-/**
- * 注册嵌套代码块 CM view（扩展内部与测试共用）。注册不携带 tab 信息——
- * 归属在分发时按 owner DOM 子树判定（见 forEachInOwner）。
- */
-export function registerCodeBlock(getPos: () => number, view: EditorView): void {
-  registeredViews.set(view, getPos)
-}
-
-/** 只遍历位于 ownerDom（当前编辑器 DOM）子树内的注册 view */
-function forEachInOwner(ownerDom: Element, fn: (view: EditorView, getPos: () => number) => void): void {
-  registeredViews.forEach((getPos, view) => {
-    if (ownerDom.contains(view.dom)) fn(view, getPos)
-  })
-}
-
-/**
- * 向目标代码块设置 active match，该编辑器下其他代码块清除 active。
- * ownerDom：发起搜索的编辑器 DOM——多 tab 下各编辑器文档位置会撞号，
- * 不按 owner 过滤会把 active 漏到隐藏 tab 的同位置代码块上。
- */
-export function updateCodeBlockSearchQuery(
-  query: SearchQuery | null,
-  codeBlockPmPos: number,
-  activeFrom: number,
-  activeTo: number,
-  ownerDom: Element,
-): void {
-  // 先清除 owner 编辑器下所有代码块的 active（保留黄色搜索匹配）
-  forEachInOwner(ownerDom, view => {
-    view.dispatch({
-      effects: [codeBlockSearchEffect.of({ query, activeFrom: -1, activeTo: -1 })],
-    })
-  })
-
-  // 再向目标代码块设置 active match
-  forEachInOwner(ownerDom, (view, getPos) => {
-    const currentPmPos = getPos()
-    if (currentPmPos === codeBlockPmPos) {
-      let cmActiveFrom = -1
-      let cmActiveTo = -1
-      if (activeFrom >= 0 && activeTo >= 0) {
-        cmActiveFrom = activeFrom - codeBlockPmPos - 1
-        cmActiveTo = activeTo - codeBlockPmPos - 1
-      }
-      view.dispatch({
-        effects: [codeBlockSearchEffect.of({ query, activeFrom: cmActiveFrom, activeTo: cmActiveTo })],
-      })
+const blockSearchField = StateField.define<BlockSearchState>({
+  create: () => emptyBlockState,
+  update(value, tr) {
+    for (const effect of tr.effects) {
+      if (effect.is(setBlockSearchState)) return effect.value
     }
-  })
+    if (tr.docChanged && value.matches.length > 0) {
+      const mapped = value.matches
+        .map(match => {
+          const from = tr.changes.mapPos(match.from)
+          const to = tr.changes.mapPos(match.to, 1)
+          return from < to ? { from, to } : null
+        })
+        .filter((match): match is { from: number; to: number } => match !== null)
+      return {
+        matches: mapped,
+        activeIndex: mapped.length === 0 ? -1 : Math.min(value.activeIndex, mapped.length - 1),
+      }
+    }
+    return value
+  },
+})
+
+// ---------------------------------------------------------------------------
+// 注册表与搜索快照：代码块内部 CM 只负责画，匹配/顺序/激活都由外层搜索服务提供。
+// 快照保留在模块级：代码块可能因滚动离开视野被销毁，重新创建时可直接拉取当前状态，
+// 不能依赖“下一次搜索变化”再补发。
+// ---------------------------------------------------------------------------
+
+export interface GlobalCodeBlockMatch {
+  from: number
+  to: number
+  /** 所属代码块节点在 PM 文档里的位置。 */
+  codeBlockPmPos: number
+  /** 外层总命中列表中的全局序号。 */
+  index: number
 }
 
-/**
- * updateAllCodeBlockSearch — 向 owner 编辑器下已注册代码块分发搜索查询（无活跃 match）
- */
-export function updateAllCodeBlockSearch(query: SearchQuery | null, ownerDom: Element): void {
-  forEachInOwner(ownerDom, view => {
-    view.dispatch({
-      effects: [codeBlockSearchEffect.of({ query, activeFrom: -1, activeTo: -1 })],
+export interface CodeBlockSearchSnapshot {
+  ownerView: PmEditorView
+  matches: GlobalCodeBlockMatch[]
+  activeIndex: number
+}
+
+let currentSnapshot: CodeBlockSearchSnapshot | null = null
+const registrations = new Map<CmEditorView, () => BlockLocation | null>()
+
+function ownerMatchesBlock(location: BlockLocation, snapshot: CodeBlockSearchSnapshot): boolean {
+  return location.ownerView === snapshot.ownerView
+}
+
+function applySnapshotToView(view: CmEditorView, locator: () => BlockLocation | null): void {
+  const snapshot = currentSnapshot
+  if (!snapshot) {
+    view.dispatch({ effects: setBlockSearchState.of(emptyBlockState) })
+    return
+  }
+
+  const location = locator()
+  if (!location || !ownerMatchesBlock(location, snapshot)) {
+    view.dispatch({ effects: setBlockSearchState.of(emptyBlockState) })
+    return
+  }
+
+  const matches: BlockSearchState['matches'] = []
+  let activeIndex = -1
+  for (const match of snapshot.matches) {
+    if (match.codeBlockPmPos !== location.blockPos) continue
+    if (match.index === snapshot.activeIndex) activeIndex = matches.length
+    matches.push({
+      from: match.from - location.contentStart,
+      to: match.to - location.contentStart,
     })
-  })
+  }
+  view.dispatch({ effects: setBlockSearchState.of({ matches, activeIndex }) })
+}
+
+export function registerCodeBlock(
+  view: CmEditorView,
+  locator: () => BlockLocation | null,
+  applyImmediately = true,
+): void {
+  registrations.set(view, locator)
+  // 视图仍在构造中时不能 dispatch；生产扩展传入 false，改为下一帧拉取。
+  if (applyImmediately) applySnapshotToView(view, locator)
 }
 
 /**
- * clearAllCodeBlockSearch — 清除所有已注册代码块的搜索高亮
+ * 发布/清除代码块搜索快照。由外层搜索服务在 search / findNext / findPrev /
+ * replace 之后调用；快照变化会同步刷新所有已注册代码块。
  */
+export function publishCodeBlockSearchState(snapshot: CodeBlockSearchSnapshot | null): void {
+  currentSnapshot = snapshot
+  registrations.forEach((locator, view) => applySnapshotToView(view, locator))
+}
+
 export function clearAllCodeBlockSearch(): void {
-  registeredViews.forEach((_pos, view) => {
-    view.dispatch({
-      effects: [codeBlockSearchEffect.of({ query: null, activeFrom: -1, activeTo: -1 })],
-    })
-  })
+  publishCodeBlockSearchState(null)
 }
 
 /**
- * Extension for search highlighting inside embedded CodeMirror code blocks.
- *
- * Each CM instance:
- *   1. Registers itself in codeBlockRegistry with its PM position
- *   2. Receives search effects dispatched by updateCodeBlockSearchQuery()
- *   3. Builds cm-searchMatch / cm-searchMatch-selected decorations independently
+ * 文档变化后（搜索插件 Path 2 重算）刷新代码块命中。
+ * 复用上一次搜索的 ownerView；没有进行中的搜索时不做任何事。
  */
-export function codeBlockSearchHighlight(): Extension {
-  const searchHighlightField = StateField.define<CodeBlockSearchState>({
-    create: () => ({ query: null, decorations: Decoration.none }),
+export function updateCodeBlockSearchMatches(
+  matches: Array<{ from: number; to: number; codeBlockPmPos?: number }>,
+  activeIndex: number
+): void {
+  const ownerView = currentSnapshot?.ownerView
+  if (!ownerView) return
 
-    update(value, tr) {
-      let nextQuery = value.query
-      let nextActiveFrom = -1
-      let nextActiveTo = -1
+  const codeBlockMatches: GlobalCodeBlockMatch[] = []
+  matches.forEach((match, index) => {
+    if (match.codeBlockPmPos === undefined) return
+    codeBlockMatches.push({
+      from: match.from,
+      to: match.to,
+      codeBlockPmPos: match.codeBlockPmPos,
+      index,
+    })
+  })
+  publishCodeBlockSearchState({ ownerView, matches: codeBlockMatches, activeIndex })
+}
 
-      for (const effect of tr.effects) {
-        if (effect.is(codeBlockSearchEffect)) {
-          nextQuery = effect.value.query
-          nextActiveFrom = effect.value.activeFrom
-          nextActiveTo = effect.value.activeTo
+/** 用公开 posAtDOM 解析代码块位置；不依赖 pmViewDesc/getPos 内部字段。 */
+export function resolveBlockLocation(view: CmEditorView): BlockLocation | null {
+  const ownerView = findEditorViewForDom(view.dom)
+  if (!ownerView) return null
+
+  try {
+    const pos = ownerView.posAtDOM(view.contentDOM, 0)
+    const $pos = ownerView.state.doc.resolve(pos)
+
+    let depth = $pos.depth
+    while (depth > 0) {
+      const node = $pos.node(depth)
+      if (node.type.name === 'code_block') {
+        return {
+          ownerView,
+          blockPos: $pos.before(depth),
+          contentStart: $pos.start(depth),
         }
       }
+      depth--
+    }
 
-      const decorations = buildSearchDecorations(tr.state, nextQuery, nextActiveFrom, nextActiveTo)
-      return { query: nextQuery, decorations }
-    },
-  })
+    // 某些节点视图下 posAtDOM 可能返回节点边界而不是内部内容起点，做一次兜底。
+    const after = $pos.nodeAfter
+    if (after?.type.name === 'code_block') {
+      return { ownerView, blockPos: pos, contentStart: pos + 1 }
+    }
+    const before = $pos.nodeBefore
+    if (before?.type.name === 'code_block') {
+      const blockPos = pos - before.nodeSize
+      return { ownerView, blockPos, contentStart: blockPos + 1 }
+    }
+  } catch {
+    // DOM 尚未挂载/正在销毁
+  }
 
+  return null
+}
+
+export function codeBlockSearchHighlight(): Extension {
   const searchHighlightPlugin = ViewPlugin.fromClass(class {
     decorations: DecorationSet
-    private rafId = -1
+    private retryTimer: ReturnType<typeof setTimeout> | null = null
 
-    constructor(private view: EditorView) {
-      // CM view 创建时还没挂载到 DOM，需要延迟查找 PM 位置
-      if (view.dom.parentElement) {
-        this.registerFromDom()
-      } else {
-        this.deferredRegistration()
-      }
-
-      const state = this.view.state.field(searchHighlightField)
-      this.decorations = state.decorations
-    }
-
-    private deferredRegistration() {
-      this.rafId = requestAnimationFrame(() => {
-        this.rafId = -1
-        this.registerFromDom()
-      })
-    }
-
-    private registerFromDom() {
-      let el: Element | null = this.view.dom
-      let depth = 0
-      while (el && depth < 20) {
-        const pmDesc = (el as Element & {
-          pmViewDesc?: { node?: { type?: { name?: string } }; spec?: { getPos?: () => number } }
-        }).pmViewDesc
-        if (pmDesc?.node?.type?.name === 'code_block') {
-          // 存 getPos 函数而非数字，文档编辑后位置自动更新
-          const getPos = pmDesc.spec?.getPos
-          if (getPos) {
-            registerCodeBlock(getPos, this.view)
-          }
-          break
+    constructor(private view: CmEditorView) {
+      const locator = () => resolveBlockLocation(this.view)
+      registerCodeBlock(this.view, locator, false)
+      // 构造期不能 dispatch；0ms 后再拉取当前快照。
+      setTimeout(() => {
+        if (this.view.dom.isConnected && registrations.has(this.view)) {
+          applySnapshotToView(this.view, locator)
         }
-        el = el.parentElement
-        depth++
-      }
+      }, 0)
+      // CodeMirrorBlock 在 Crepe.create() 期间就可能创建；宿主 view 注册表
+      // 稍后才就绪。短延迟重试一次，保证已有搜索快照也能立即补上。
+      this.retryTimer = setTimeout(() => {
+        this.retryTimer = null
+        if (this.view.dom.isConnected && registrations.has(this.view)) {
+          applySnapshotToView(this.view, locator)
+        }
+      }, 50)
+
+      const state = this.view.state.field(blockSearchField)
+      this.decorations = buildSearchDecorations(this.view, state.matches, state.activeIndex)
     }
 
     update(update: ViewUpdate) {
-      const state = update.state.field(searchHighlightField)
-      if (state.decorations !== this.decorations || update.docChanged || update.selectionSet || update.viewportChanged) {
-        this.decorations = state.decorations
+      const state = update.state.field(blockSearchField)
+      if (state !== update.startState.field(blockSearchField) || update.docChanged || update.viewportChanged) {
+        this.decorations = buildSearchDecorations(this.view, state.matches, state.activeIndex)
       }
     }
 
     destroy() {
-      if (this.rafId >= 0) cancelAnimationFrame(this.rafId)
-      registeredViews.delete(this.view)
+      if (this.retryTimer) clearTimeout(this.retryTimer)
+      registrations.delete(this.view)
     }
   }, {
     decorations: plugin => plugin.decorations,
   })
 
-  return [searchHighlightField, searchHighlightPlugin, codeBlockSearchTheme]
+  return [blockSearchField, searchHighlightPlugin, codeBlockSearchTheme]
 }
