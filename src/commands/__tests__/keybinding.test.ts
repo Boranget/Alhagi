@@ -48,4 +48,21 @@ describe('KeybindingManager — 快捷键可达性', () => {
     pressKey({ key: 'y' })
     expect(executeCommand).not.toHaveBeenCalled()
   })
+
+  it('编辑器内部 preventDefault 的全局快捷键仍然生效（capture 阶段优先）', () => {
+    const editor = document.createElement('div')
+    editor.addEventListener('keydown', (event) => event.preventDefault())
+    document.body.appendChild(editor)
+
+    editor.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'Enter',
+      ctrlKey: true,
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    }))
+
+    expect(executeCommand).toHaveBeenCalledWith('view.immersiveMode')
+    editor.remove()
+  })
 })

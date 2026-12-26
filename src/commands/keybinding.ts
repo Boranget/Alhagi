@@ -24,7 +24,11 @@ class KeybindingManager {
   attachGlobalListener(): void {
     if (this.isAttached) return
 
-    document.addEventListener('keydown', this.handleKeyDown)
+    // Capture 阶段：ProseMirror/CodeMirror 会先 preventDefault 甚至
+    // stopPropagation 处理部分组合键（如 Ctrl+Shift+Enter 被当成硬换行），
+    // 冒泡阶段再监听就永远收不到，表现为「全局快捷键没反应」。
+    // 先于编辑器处理，才能让注册过的应用级快捷键拥有最高优先级。
+    document.addEventListener('keydown', this.handleKeyDown, true)
     this.isAttached = true
 
     // 开发模式：检测重复键位，帮助快速定位"按一个键触发多个命令"的 bug
@@ -37,7 +41,7 @@ class KeybindingManager {
   detachGlobalListener(): void {
     if (!this.isAttached) return
 
-    document.removeEventListener('keydown', this.handleKeyDown)
+    document.removeEventListener('keydown', this.handleKeyDown, true)
     this.isAttached = false
   }
 
