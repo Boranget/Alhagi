@@ -161,6 +161,9 @@ const api: ElectronAPI = {
   capturePage: (rect?: { x: number; y: number; width: number; height: number }) =>
     createIpcHandler(IPC_CHANNELS.WINDOW.CAPTURE_PAGE, rect),
 
+  getWindowAtCursor: () =>
+    createIpcHandler<{ id: number; isSelf: boolean; mergeable: boolean } | null>(IPC_CHANNELS.WINDOW.GET_WINDOW_AT_CURSOR),
+
   // ========== 偏好持久化（Single-Writer 模式） ==========
   preferencesGetAll: () =>
     createIpcHandler(IPC_CHANNELS.PREFERENCES.GET_ALL),

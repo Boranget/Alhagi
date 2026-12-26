@@ -210,7 +210,6 @@ export const ViewCommands = {
   TOGGLE_SOURCE_MODE: 'view:toggleSourceMode',
   WYSIWYG_MODE: 'view:wysiwygMode',
   SPLIT_MODE: 'view:splitMode',
-  FULLSCREEN: 'view:fullscreen',
   DEV_TOOLS: 'view:devTools',
   STICKY_NOTE_MODE: 'view:stickyNoteMode',
   IMMERSIVE_MODE: 'view:immersiveMode',

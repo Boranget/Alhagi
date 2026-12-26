@@ -159,7 +159,6 @@ function buildViewSubmenu(commands: CommandEntry[], ctx: SubmenuCtx): MenuItemCo
 
   separator()
   push(submenu('menu.view.windowMode', [
-    'view.fullscreen',
     'view.stickyNoteMode',
     'view.immersiveMode',
   ]))

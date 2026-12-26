@@ -560,6 +560,9 @@ export const COMMANDS: CommandEntry[] = [
     keybinding: { key: 'f11', modifiers: {} },
     executionContext: 'global',
     menuGroup: 5,
+    // 全屏与沉浸模式已合并：F11 作为沉浸模式的隐藏别名保留肌肉记忆，
+    // 菜单/面板只暴露一个入口，避免两个命令行为不一致。
+    hidden: true,
   },
   {
     id: 'view.stickyNoteMode',

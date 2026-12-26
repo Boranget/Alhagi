@@ -21,17 +21,6 @@ export class ViewCommandHandler {
       case 'view:splitMode':
         this.changeMarkdownViewMode('split')
         return
-      case 'view:fullscreen': {
-        const api = electronService.getAPI()
-        if (api) {
-          api.executeMainCommand('view.fullscreen')
-        } else if (document.fullscreenElement) {
-          document.exitFullscreen()
-        } else {
-          document.documentElement.requestFullscreen()
-        }
-        return
-      }
       case 'view:devTools':
         electronService.getAPI()?.executeMainCommand('view.devTools')
         return

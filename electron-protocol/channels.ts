@@ -61,6 +61,7 @@ export const IPC_CHANNELS = {
     SET_ZOOM: 'window:set-zoom',
     SET_THEME: 'window:set-theme',
     CAPTURE_PAGE: 'window:capture-page',
+    GET_WINDOW_AT_CURSOR: 'window:get-window-at-cursor',
   },
   /**
    * Tab 跨窗口操作的通知通道（main → renderer 单向广播）。

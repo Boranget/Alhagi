@@ -78,6 +78,8 @@ export interface ElectronAPI {
   setTheme: (theme: 'light' | 'dark' | 'system') => Promise<IPCResponse<void>>
   /** 使用 Electron 原生 capturePage 截取指定区域（DIP），返回 PNG dataURL。 */
   capturePage: (rect?: { x: number; y: number; width: number; height: number }) => Promise<IPCResponse<{ dataUrl: string; width: number; height: number }>>
+  /** 返回鼠标当前所在的 Alhagi 窗口（跨窗口拖拽用），isSelf 表示是否为本窗口。 */
+  getWindowAtCursor: () => Promise<IPCResponse<{ id: number; isSelf: boolean; mergeable: boolean } | null>>
 
   // ========== 偏好持久化（Single-Writer 模式） ==========
   /** 读取全部用户偏好（启动时一次性灌入 store）。返回 null 表示从未保存过。 */

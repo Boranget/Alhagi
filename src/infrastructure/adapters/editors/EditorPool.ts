@@ -66,6 +66,8 @@ interface TabEditorInstance {
   lastFocusedEditor: HistorySide | null
   /** IME 组合期被挂起的权威回写待办；compositionend 后重读权威应用 */
   compositionApplyPending: boolean
+  /** 分屏滚动同步的短暂锁：避免 A 程序化滚动 B 又反弹回 A */
+  splitScrollLock: number | null
 }
 
 // ============================================================
@@ -296,6 +298,7 @@ export class EditorPool {
       crepeDom: null,
       lastFocusedEditor: null,
       compositionApplyPending: false,
+      splitScrollLock: null,
     }
 
     // 焦点归属追踪：undo/redo 命令（菜单/命令面板）点击后 activeElement
@@ -314,6 +317,8 @@ export class EditorPool {
         // ignore
       }
     }
+
+    this.setupSplitScrollSync(instance)
 
     // 文档同步：tabsStore.content 为唯一权威，两侧编辑器订阅刷新。
     // split 实时同步、切模式交接、外部直写 store 的接入都由它统一承担。
@@ -547,6 +552,10 @@ export class EditorPool {
         instance.lastFocusedEditor = 'cm'
       })
       instance.cmView = cmView
+      cmView.scrollDOM.addEventListener('scroll', () => {
+        if (instance.viewMode !== 'split') return
+        this.syncSplitScroll(instance, cmView!.scrollDOM, instance.crepeContainer)
+      }, { passive: true })
     } catch (e) {
       console.error('[EditorPool] ensureCodeMirror failed', e)
     }
@@ -1113,6 +1122,30 @@ export class EditorPool {
    * 覆盖刚落定的中文（ni'h 回归）。仅真正不等的外部变更才挂起。
    * IME 组合期禁止派发：replaceAll 会强制打断输入法组合。
    */
+  /**
+   * 分屏滚动同步：按可滚动高度的比例对齐另一侧。
+   * 只做「比例同步 + 120ms 锁」——不做源码行↔渲染块映射，
+   * 避免把两套编辑器的布局细节耦合进来；用户手动滚动任一侧都能带动另一侧。
+   */
+  private setupSplitScrollSync(instance: TabEditorInstance): void {
+    instance.crepeContainer.addEventListener('scroll', () => {
+      if (instance.viewMode !== 'split' || !instance.cmView) return
+      this.syncSplitScroll(instance, instance.crepeContainer, instance.cmView.scrollDOM)
+    }, { passive: true })
+  }
+
+  private syncSplitScroll(instance: TabEditorInstance, from: HTMLElement, to: HTMLElement): void {
+    if (instance.viewMode !== 'split' || instance.splitScrollLock !== null) return
+    const fromMax = from.scrollHeight - from.clientHeight
+    const toMax = to.scrollHeight - to.clientHeight
+    if (fromMax <= 0 || toMax <= 0) return
+
+    instance.splitScrollLock = window.setTimeout(() => {
+      instance.splitScrollLock = null
+    }, 120)
+    to.scrollTop = (from.scrollTop / fromMax) * toMax
+  }
+
   private applyContentToCrepe(instance: TabEditorInstance, content: string): void {
     instance.content = content
     if (!instance.crepe) return

@@ -32,6 +32,11 @@ describe('KeybindingManager — 快捷键可达性', () => {
     expect(executeCommand).toHaveBeenCalledWith('edit.redoAlt')
   })
 
+  it('F11 触发隐藏的 view.fullscreen 别名（已合并进沉浸模式）', () => {
+    pressKey({ key: 'F11' })
+    expect(executeCommand).toHaveBeenCalledWith('view.fullscreen')
+  })
+
   it('Ctrl+Shift+Z 触发 edit.redo', () => {
     pressKey({ key: 'z', ctrlKey: true, shiftKey: true })
     expect(executeCommand).toHaveBeenCalledWith('edit.redo')

@@ -10,7 +10,7 @@
 //      （命令面板 / 快捷键路径），与菜单 click 收敛到同一份实现
 //
 // 命名约定：纯主进程副作用的命令 ID 与 registry 中用户层命令相同
-// （如 view.fullscreen、view.devTools）。需要主进程 + 渲染端各做一半副作用的命令
+// （如 view.devTools）。需要主进程 + 渲染端各做一半副作用的命令
 // （如 view.stickyNoteMode），主进程一侧用 `.<suffix>` 后缀（如 view.stickyNoteMode.window），
 // 避免菜单 click 命中 main handler 后跳过渲染端 dispatcher。
 
@@ -30,11 +30,6 @@ export type MainCommandHandler = (ctx: MainCommandContext) => void
 export const MAIN_PROCESS_COMMANDS: Record<string, MainCommandHandler> = {
   'file.newWindow': ({ windowManager }) => {
     windowManager.createNewWindow()
-  },
-
-  'view.fullscreen': ({ windowManager, windowId }) => {
-    const win = windowId ? windowManager.getWindow(windowId) : windowManager.getMainWindow()
-    if (win) win.setFullScreen(!win.isFullScreen())
   },
 
   'view.devTools': ({ windowManager, windowId }) => {

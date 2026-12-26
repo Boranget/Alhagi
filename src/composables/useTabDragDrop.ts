@@ -331,11 +331,11 @@ export function useTabDragDrop() {
       return
     }
 
-    // 在 reset 前快照异步流程需要的值，避免 IPC 期间状态被清空
-    const endedTargetType = dragState.targetType
-    const endedTargetWindowId = dragState.targetWindowId
-    const currentWindowList = [...windowList.value]
-    const currentWindowIdValue = currentWindowId
+    // 取消拖拽（Esc / 系统取消）时 Chromium 常把坐标归零，避免误建窗口。
+    if (event.clientX === 0 && event.clientY === 0) {
+      resetDragState()
+      return
+    }
 
     resetDragState()
 
@@ -344,73 +344,41 @@ export function useTabDragDrop() {
       return
     }
 
-    executeDragEndAsync(
-      event,
-      tab,
-      endedTargetType,
-      endedTargetWindowId,
-      currentWindowList,
-      currentWindowIdValue
-    ).catch(_error => {
+    executeDragEndAsync(tab).catch(_error => {
       // Silent fail - IPC error
     })
   }
 
-  async function executeDragEndAsync(
-    event: DragEvent,
-    tab: TabState,
-    targetType: DropTargetType,
-    targetWindowId: number | null,
-    currentWindowList: WindowInfo[],
-    currentWindowIdValue: number | null
-  ): Promise<void> {
+  /**
+   * 跨窗口落点判定交给主进程：screen.getCursorScreenPoint + 窗口几何在主进程
+   * 是唯一权威，渲染端不再自行拼 screenX/screenY 或用可能过期的窗口列表。
+   * 数据安全仍由 ack 流程保证：目标窗口恢复成功后回执，源窗口才删除本地副本。
+   */
+  async function executeDragEndAsync(tab: TabState): Promise<void> {
     const tabData = serializeTabForIPC(tab)
-    const screenX = (window.screenLeft ?? window.screenX ?? 0) + event.clientX
-    const screenY = (window.screenTop ?? window.screenY ?? 0) + event.clientY
-    const coordsUnreliable = event.clientX === 0 && event.clientY === 0
+    const atCursor = await electronService.getWindowAtCursor()
+    if (!atCursor.success) return
 
-    const otherWindows = currentWindowList.filter(w => w.id !== currentWindowIdValue)
-    let targetWindow: WindowInfo | null = null
-
-    if (otherWindows.length > 0) {
-      if (targetWindowId) {
-        targetWindow = otherWindows.find(w => w.id === targetWindowId) ?? null
-      }
-      if (!targetWindow) {
-        targetWindow = findWindowAtPoint(otherWindows, screenX, screenY)
-      }
-    }
-
-    const shouldMerge =
-      (targetType === 'windowEdge' && targetWindow) ||
-      (targetType !== 'windowEdge' &&
-       !coordsUnreliable &&
-       targetWindow &&
-       (isMouseOutsideWindow(event) ||
-        event.clientX < 50 || event.clientX > window.innerWidth - 50))
-
-    if (shouldMerge && targetWindow) {
-      // 先登记待删再发 IPC：ack 可能早于 mergeTabToWindow 返回到达，
-      // 后登记会把 ack 吞掉（confirm 查不到 timer → 源 tab 永不关闭 → 双份）
-      beginTabTransfer(tab.id)
-      const merged = await mergeTabToWindow(tabData, targetWindow.id)
-      if (!merged) {
-        cancelTabTransfer(tab.id)
-      }
-      // 走 CloseTab：邻居切换、TAB_CLOSED（释放源窗口 EditorPool 实例）、
-      // opened-files 同步；直接 store.removeTabById 会全部缺失。
-      // 删除不立即执行：登记待确认，目标窗口回发 ack 后才真正 closeTab
-      // （ack 超时则保留源 tab —— 数据安全优先）。
-    }
-    else if (
-      targetType === 'outsideWindow' ||
-      (!coordsUnreliable && isMouseOutsideWindow(event))
-    ) {
+    const target = atCursor.data
+    if (!target) {
+      // 落点不在任何 Alhagi 窗口内：创建新窗口承载该 tab。
       beginTabTransfer(tab.id)
       const newWindowId = await createNewWindow(tabData)
       if (!newWindowId) {
         cancelTabTransfer(tab.id)
       }
+      return
+    }
+
+    // 落回本窗口由 tab drop 处理排序；设置窗等不可合并窗口直接忽略。
+    if (target.isSelf || !target.mergeable) return
+
+    // 先登记待删再发 IPC：ack 可能早于 mergeTabToWindow 返回到达，
+    // 后登记会把 ack 吞掉（confirm 查不到 timer → 源 tab 永不关闭 → 双份）
+    beginTabTransfer(tab.id)
+    const merged = await mergeTabToWindow(tabData, target.id)
+    if (!merged) {
+      cancelTabTransfer(tab.id)
     }
   }
 

@@ -126,7 +126,6 @@ function registerCommandHandlers(mediator: AppMediator): void {
   mediator.registerCommand(ViewCommands.TOGGLE_SOURCE_MODE, { execute: (p) => view.execute({ type: ViewCommands.TOGGLE_SOURCE_MODE, ...p as object }) })
   mediator.registerCommand(ViewCommands.WYSIWYG_MODE, { execute: (p) => view.execute({ type: ViewCommands.WYSIWYG_MODE, ...p as object }) })
   mediator.registerCommand(ViewCommands.SPLIT_MODE, { execute: (p) => view.execute({ type: ViewCommands.SPLIT_MODE, ...p as object }) })
-  mediator.registerCommand(ViewCommands.FULLSCREEN, { execute: (p) => view.execute({ type: ViewCommands.FULLSCREEN, ...p as object }) })
   mediator.registerCommand(ViewCommands.DEV_TOOLS, { execute: (p) => view.execute({ type: ViewCommands.DEV_TOOLS, ...p as object }) })
   mediator.registerCommand(ViewCommands.STICKY_NOTE_MODE, { execute: (p) => view.execute({ type: ViewCommands.STICKY_NOTE_MODE, ...p as object }) })
   mediator.registerCommand(ViewCommands.IMMERSIVE_MODE, { execute: (p) => view.execute({ type: ViewCommands.IMMERSIVE_MODE, ...p as object }) })

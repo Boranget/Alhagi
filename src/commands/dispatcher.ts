@@ -104,7 +104,8 @@ const COMMAND_MAP: Record<string, MediatorCommandMapping> = {
   'view.resetZoom': { type: PreferenceCommands.RESET_ZOOM },
 
   // View - window / electron
-  'view.fullscreen': { type: ViewCommands.FULLSCREEN },
+  // 全屏已合并进沉浸模式；F11 别名走同一条窗口模式链路
+  'view.fullscreen': { type: ViewCommands.IMMERSIVE_MODE },
   'view.devTools': { type: ViewCommands.DEV_TOOLS },
   'view.stickyNoteMode': { type: ViewCommands.STICKY_NOTE_MODE },
   'view.immersiveMode': { type: ViewCommands.IMMERSIVE_MODE },

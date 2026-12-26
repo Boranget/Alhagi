@@ -4,7 +4,7 @@
 //
 // 这里"很薄"，只把渲染端的窗口请求路由到 WindowManager / ThemeService。
 
-import { BrowserWindow, ipcMain } from 'electron'
+import { BrowserWindow, ipcMain, screen } from 'electron'
 import {
   IPC_CHANNELS,
   IPCErrorCode,
@@ -35,6 +35,7 @@ export class WindowIpcHandlers {
     this.registerDevTools()
     this.registerZoomAndTheme()
     this.registerCapturePage()
+    this.registerWindowAtCursor()
   }
 
   private registerBasicWindowOps(): void {
@@ -182,6 +183,36 @@ export class WindowIpcHandlers {
       else wc.openDevTools()
       return true
     })
+  }
+
+  private registerWindowAtCursor(): void {
+    registerHandler(
+      IPC_CHANNELS.WINDOW.GET_WINDOW_AT_CURSOR,
+      IPCErrorCode.UNKNOWN_ERROR,
+      (event) => {
+        const sender = BrowserWindow.fromWebContents(event.sender)
+        if (!sender) return createSuccessResponse(null)
+
+        const point = screen.getCursorScreenPoint()
+        const tracked = this.windowManager.getAllWindows()
+        const candidates: BrowserWindow[] = []
+        for (const win of BrowserWindow.getAllWindows()) {
+          if (!win.isVisible() || win.isMinimized()) continue
+          const b = win.getBounds()
+          if (point.x >= b.x && point.x <= b.x + b.width && point.y >= b.y && point.y <= b.y + b.height) {
+            candidates.push(win)
+          }
+        }
+
+        // 边界重叠时优先可合并的其他文档窗口，其次本窗口，最后是设置窗等不可接收 tab 的窗口。
+        const otherMergeable = candidates.find(w => w !== sender && tracked.has(w.id))
+        if (otherMergeable) return createSuccessResponse({ id: otherMergeable.id, isSelf: false, mergeable: true })
+        if (candidates.includes(sender)) return createSuccessResponse({ id: sender.id, isSelf: true, mergeable: false })
+        const other = candidates.find(w => w !== sender)
+        if (other) return createSuccessResponse({ id: other.id, isSelf: false, mergeable: false })
+        return createSuccessResponse(null)
+      },
+    )
   }
 
   private registerCapturePage(): void {

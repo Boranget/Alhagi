@@ -211,6 +211,11 @@ export class ElectronService {
     return await this.api.listWindows()
   }
 
+  async getWindowAtCursor(): Promise<IPCResponse<{ id: number; isSelf: boolean; mergeable: boolean } | null>> {
+    if (!this.api) return { success: false }
+    return await this.api.getWindowAtCursor()
+  }
+
   async openNewWindow(options?: { filePath?: string; tabData?: DetachedTabData; bounds?: { x: number; y: number; width: number; height: number } }): Promise<IPCResponse<boolean | number>> {
     if (!this.api) return { success: false }
     return await this.api.openNewWindow(options)
