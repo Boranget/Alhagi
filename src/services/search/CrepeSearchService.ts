@@ -36,41 +36,52 @@ interface SearchState {
   matches: MatchInfo[]
 }
 
-function findAllMatches(doc: Node, query: SearchQuery): MatchInfo[] {
+function createQueryRegex(query: SearchQuery): RegExp | null {
+  const search = query.search
+  if (!search) return null
+  if (query.regexp && isInvalidRegexQuery(search)) return null
+
+  let pattern = search
+  if (!query.regexp) pattern = pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  if (query.wholeWord) pattern = `\\b${pattern}\\b`
+
+  try {
+    return new RegExp(pattern, query.caseSensitive ? 'g' : 'gi')
+  } catch {
+    return null
+  }
+}
+
+export function findAllMatches(doc: Node, query: SearchQuery): MatchInfo[] {
   const matches: MatchInfo[] = []
+  const seen = new Set<string>()
+  const addMatch = (info: MatchInfo): void => {
+    const key = `${info.from}:${info.to}`
+    if (seen.has(key)) return
+    seen.add(key)
+    matches.push(info)
+  }
 
+  const regex = createQueryRegex(query)
+  if (!regex) return matches
+
+  // Pass 1: 逐文本节点匹配（代码块内容也在这里命中；保留 codeBlockPmPos 供内嵌 CM 高亮）
   let currentCodeBlockPmPos: number | undefined
-
   doc.descendants((node: Node, pos: number) => {
     if (node.type.name === 'code_block') {
       currentCodeBlockPmPos = pos
     }
 
-    if (node.isText && node.text && query.search) {
+    if (node.isText && node.text) {
       const text = node.text
-      let regex: RegExp | null = null
-
-      try {
-        if (query.regexp && isInvalidRegexQuery(query.search)) return
-
-        let pattern = query.search
-        if (!query.regexp) {
-          pattern = pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-        }
-
-        if (query.wholeWord) {
-          pattern = `\\b${pattern}\\b`
-        }
-
-        const flags = query.caseSensitive ? 'g' : 'gi'
-        regex = new RegExp(pattern, flags)
-      } catch {
-        return
-      }
-
       let match: RegExpExecArray | null
+      regex.lastIndex = 0
       while ((match = regex.exec(text)) !== null) {
-        matches.push({
+        if (match[0].length === 0) {
+          regex.lastIndex++
+          continue
+        }
+        addMatch({
           from: pos + match.index,
           to: pos + match.index + match[0].length,
           match: query.regexp ? match : undefined,
@@ -81,6 +92,52 @@ function findAllMatches(doc: Node, query: SearchQuery): MatchInfo[] {
     }
   })
 
+  // Pass 2: 同一文本块内跨 inline mark 拼接匹配。
+  // ProseMirror 会把 "al**pha**" 拆成两个 text 节点；逐节点搜索会漏掉
+  // 视觉上连续的 alpha。这里按文本块拼接文本，并用位置映射把命中转回 PM 位置。
+  const SEPARATOR = '\u0000'
+  doc.descendants((node: Node, pos: number) => {
+    if (!node.isTextblock) return true
+
+    let text = ''
+    const posMap: number[] = []
+    node.descendants((child: Node, childPos: number) => {
+      if (child.isText && child.text) {
+        const absolute = pos + 1 + childPos
+        text += child.text
+        for (let i = 0; i < child.text.length; i++) posMap.push(absolute + i)
+      } else if (child.isLeaf || child.isInline) {
+        // 图片/换行等 inline 原子：插入分隔符，避免把两侧文字误拼成一个词
+        text += SEPARATOR
+        posMap.push(pos + 1 + childPos)
+      }
+      return true
+    })
+
+    if (!text) return false
+    let match: RegExpExecArray | null
+    regex.lastIndex = 0
+    while ((match = regex.exec(text)) !== null) {
+      if (match[0].length === 0) {
+        regex.lastIndex++
+        continue
+      }
+      if (match[0].includes(SEPARATOR)) continue
+      const from = posMap[match.index]
+      const to = posMap[match.index + match[0].length - 1] + 1
+      if (from === undefined || to === undefined) continue
+      addMatch({
+        from,
+        to,
+        match: query.regexp ? match : undefined,
+        matchStart: pos,
+        codeBlockPmPos: undefined,
+      })
+    }
+    return false
+  })
+
+  matches.sort((a, b) => a.from - b.from || a.to - b.to)
   return matches
 }
 

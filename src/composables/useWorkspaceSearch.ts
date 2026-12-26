@@ -255,8 +255,8 @@ export function useWorkspaceSearch(bus?: IEventBus) {
       // Single search path: searchService is the source of truth
       // （file 范围计数由引擎独写共享态，此处不预清零，避免清掉引擎真值）
       updateEditorHighlight()
-      // Also populate sidebar results from local regex
-      searchInActiveFile(pattern)
+      // 浮动查找只显示计数，不渲染结果列表；侧栏才需要按源码行生成结果。
+      if (searchMode.value === 'sidebar') searchInActiveFile(pattern)
     } else if (searchScope.value === 'all') {
       localTotalMatches.value = 0
       localCurrentMatchIndex.value = 0
@@ -283,9 +283,11 @@ export function useWorkspaceSearch(bus?: IEventBus) {
     } else {
       results.value = []
     }
-    // 单文件范围此前只写 results、不写计数，侧栏头部会显示「0 处匹配」但下面列着命中项。
-    // searchStore 是引擎共享计数，这里的结果本来就是本次查询的全集，直接同步过去。
-    setEngineMatches(matches.length, matches.length > 0 ? 0 : -1)
+    // 有编辑器搜索服务时，计数以引擎为准（WYSIWYG 可跨 inline mark 命中，
+    // 源码正则会少算）；只有无引擎的 viewer/纯文本场景才用源码匹配兜底计数。
+    if (!getActiveSearchService()) {
+      setEngineMatches(matches.length, matches.length > 0 ? 0 : -1)
+    }
     isSearching.value = false
   }
 
