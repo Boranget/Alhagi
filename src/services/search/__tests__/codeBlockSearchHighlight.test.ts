@@ -20,10 +20,16 @@ function locator(ownerView: PmEditorView, blockPos = 5, contentStart = 6): () =>
 }
 
 function effectState(dispatch: ReturnType<typeof vi.fn>) {
-  const call = dispatch.mock.calls[dispatch.mock.calls.length - 1]?.[0] as
-    | { effects: { value: { matches: Array<{ from: number; to: number }>; activeIndex: number } } }
-    | undefined
-  return call?.effects?.value
+  // 一次应用会 dispatch 状态效果 + 激活行滚动效果；这里取状态快照那一次。
+  for (let i = dispatch.mock.calls.length - 1; i >= 0; i--) {
+    const effect = (dispatch.mock.calls[i]?.[0] as {
+      effects?: { value?: { matches?: Array<{ from: number; to: number }>; activeIndex?: number } }
+    } | undefined)?.effects?.value
+    if (effect && Array.isArray(effect.matches)) {
+      return effect as { matches: Array<{ from: number; to: number }>; activeIndex: number }
+    }
+  }
+  return undefined
 }
 
 describe('codeBlockSearchHighlight — 快照分发与注册拉取', () => {
