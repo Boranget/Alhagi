@@ -3,6 +3,7 @@ import { getEditorServiceGateway } from '@adapters/gateways/EditorServiceGateway
 import { toast } from '@/composables/useToast'
 import { electronService } from '@/services/electron/ElectronService'
 import { xssSanitizer } from '@/services/xssSanitizer'
+import { getLanguage } from '@/services/i18n'
 import { t } from '@/services/i18n'
 
 export function useExport() {
@@ -21,7 +22,7 @@ export function useExport() {
     }
 
     return `<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="${getLanguage()}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
