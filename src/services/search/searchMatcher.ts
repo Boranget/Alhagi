@@ -34,10 +34,13 @@ export function escapeSearchText(text: string): string {
 }
 
 function buildPattern(spec: SearchSpec): string {
-  let pattern = spec.regexp ? spec.search : escapeSearchText(spec.search)
-  if (spec.wholeWord) pattern = `\\b${pattern}\\b`
-  return pattern
+  return spec.regexp ? spec.search : escapeSearchText(spec.search)
 }
+
+// 整词边界按 ASCII 单词字符判断：这样 note 不会命中 notebook，
+// 同时“笔记”能在“顾念笔记”中命中（中文不被当作  所需的单词字符，
+// 直接用  包裹会因为两侧都是非单词字符而永远不匹配）。
+const isAsciiWordChar = (ch: string): boolean => /[A-Za-z0-9_]/.test(ch)
 
 /**
  * 在纯文本中查找所有命中。
@@ -74,6 +77,11 @@ export function findTextMatches(
     if (found[0].length === 0) {
       regex.lastIndex++
       continue
+    }
+    if (spec.wholeWord) {
+      const before = found.index > 0 ? text[found.index - 1] : ''
+      const after = text[found.index + found[0].length] ?? ''
+      if ((before && isAsciiWordChar(before)) || (after && isAsciiWordChar(after))) continue
     }
     matches.push({
       from: found.index,

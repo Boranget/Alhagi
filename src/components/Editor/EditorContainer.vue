@@ -3,7 +3,10 @@
     class="editor-container"
     :style="containerStyle"
   >
-    <FloatingSearch ref="floatingSearchRef" />
+    <FloatingSearch
+      ref="floatingSearchRef"
+      :scope-label="searchScopeLabel"
+    />
     <div
       class="editor-content"
       :class="contentClasses"
@@ -66,6 +69,10 @@ const floatingSearchRef = ref<InstanceType<typeof FloatingSearch> | null>(null)
 const currentMode = ref<ViewMode>('wysiwyg')
 // 分屏下最后聚焦的一侧：决定 Ctrl+F 搜索目标与关闭搜索后焦点去向。
 const activeSide = ref<'crepe' | 'cm'>('crepe')
+const searchScopeLabel = computed(() => {
+  if (currentMode.value !== 'split') return ''
+  return activeSide.value === 'cm' ? t('search.scopeSource') : t('search.scopePreview')
+})
 const onEditorFocusIn = (event: FocusEvent) => {
   const target = event.target as HTMLElement | null
   if (!target || !editorWrapper.value?.contains(target)) return

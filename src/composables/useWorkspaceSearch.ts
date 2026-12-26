@@ -34,6 +34,10 @@ export interface SearchMatch {
   highlightedText: string
   startIndex: number
   endIndex: number
+  /** 侧栏文件结果：来自编辑器引擎的上下文片段 */
+  engine?: boolean
+  kindLabel?: string
+  preview?: string
 }
 
 export interface SearchResult {
@@ -114,6 +118,31 @@ export function useWorkspaceSearch(bus?: IEventBus) {
   let navigateLockTimer: ReturnType<typeof setTimeout> | null = null
   let replaceRefreshTimer: ReturnType<typeof setTimeout> | null = null
   let linkResetTimer: ReturnType<typeof setTimeout> | null = null
+
+  // 注入的搜索服务随“分屏聚焦侧/视图模式”切换会换成新实例；
+  // 清掉旧侧装饰，并把当前查询重跑到新侧，避免两边同时挂高亮和旧计数。
+  watch(searchService, (next, prev) => {
+    if (prev && prev !== next) prev.clear()
+    if (isVisible.value && searchQuery.value.trim() && searchScope.value === 'file' && next) {
+      performSearch()
+    }
+  })
+
+  /** 侧栏没有注入服务，靠编辑器 focusin 感知分屏切换并重跑当前查询。 */
+  const onSidebarEditorFocusIn = (event: FocusEvent) => {
+    if (searchMode.value !== 'sidebar' || !isVisible.value) return
+    if (searchScope.value !== 'file' || !searchQuery.value.trim()) return
+    // 侧栏被切走时组件仍挂载（v-show）；只有真正可见时才响应编辑器焦点。
+    const sidebarRoot = document.querySelector('.global-search') as HTMLElement | null
+    if (!sidebarRoot || sidebarRoot.offsetParent === null) return
+    const target = event.target as HTMLElement | null
+    if (!target?.closest?.('.tab-editor-crepe, .tab-editor-cm')) return
+    setTimeout(() => {
+      if (isVisible.value && searchQuery.value.trim() && searchScope.value === 'file') {
+        performSearch()
+      }
+    }, 0)
+  }
 
   const options = reactive({
     caseSensitive: false,
@@ -255,8 +284,13 @@ export function useWorkspaceSearch(bus?: IEventBus) {
       // Single search path: searchService is the source of truth
       // （file 范围计数由引擎独写共享态，此处不预清零，避免清掉引擎真值）
       updateEditorHighlight()
-      // 浮动查找只显示计数，不渲染结果列表；侧栏才需要按源码行生成结果。
-      if (searchMode.value === 'sidebar') searchInActiveFile(pattern)
+      // 浮动查找只显示计数，不渲染结果列表。
+      // 侧栏优先使用引擎命中生成片段式结果，保证列表与高亮/计数一一对应；
+      // 仅图片/纯文本 viewer 等无引擎场景回退到源码行结果。
+      if (searchMode.value === 'sidebar' && !buildEngineResults()) {
+        searchInActiveFile(pattern)
+      }
+      isSearching.value = false
     } else if (searchScope.value === 'all') {
       localTotalMatches.value = 0
       localCurrentMatchIndex.value = 0
@@ -267,6 +301,56 @@ export function useWorkspaceSearch(bus?: IEventBus) {
       localCurrentMatchIndex.value = 0
       searchInFolder(pattern)
     }
+  }
+
+  function buildEngineResults(): boolean {
+    if (searchScope.value !== 'file' || searchMode.value !== 'sidebar') return false
+    if (!getActiveSearchService()) return false
+
+    const activeTab = tabsStore.activeTab
+    if (!activeTab) {
+      results.value = []
+      return true
+    }
+
+    const engineMatches = searchStore.currentMatches
+    if (engineMatches.length === 0) {
+      results.value = []
+      return true
+    }
+
+    const matches: SearchMatch[] = engineMatches.map((match) => {
+      const preview = match.preview ?? ''
+      const start = Math.min(Math.max(match.previewStart ?? 0, 0), preview.length)
+      const end = Math.min(Math.max(match.previewEnd ?? start, start), preview.length)
+      const highlightedText = `${xssSanitizer.escapeHtml(preview.slice(0, start))}<mark>${xssSanitizer.escapeHtml(preview.slice(start, end))}</mark>${xssSanitizer.escapeHtml(preview.slice(end))}`
+      const kindLabel = match.kind === 'code'
+        ? t('search.kindCode')
+        : match.kind === 'source'
+          ? t('search.kindSource')
+          : t('search.kindText')
+
+      return {
+        line: 0,
+        column: 0,
+        text: preview,
+        highlightedText,
+        startIndex: start,
+        endIndex: end,
+        engine: true,
+        kindLabel,
+        preview,
+      }
+    })
+
+    results.value = [{
+      file: activeTab.id,
+      fileName: activeTab.title,
+      filePath: activeTab.filePath || undefined,
+      matches,
+    }]
+    expandedFiles.value.add(activeTab.id)
+    return true
   }
 
   function searchInActiveFile(pattern: RegExp) {
@@ -686,6 +770,7 @@ export function useWorkspaceSearch(bus?: IEventBus) {
   let unsubscribeContentChanged: (() => void) | null = null
 
   onMounted(() => {
+    document.addEventListener('focusin', onSidebarEditorFocusIn)
     // 监听内容变化事件，当文档内容变化时更新搜索高亮
     // Issue 1 fix: 导航期间跳过，避免 navigateNext 的选区变化触发
     // CONTENT_CHANGED → updateEditorHighlight 重置 totalMatches
@@ -698,6 +783,7 @@ export function useWorkspaceSearch(bus?: IEventBus) {
   })
 
   onUnmounted(() => {
+    document.removeEventListener('focusin', onSidebarEditorFocusIn)
     unsubscribeContentChanged?.()
     clearEditorSearch()
     if (navigateLockTimer) clearTimeout(navigateLockTimer)

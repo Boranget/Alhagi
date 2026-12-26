@@ -5,6 +5,7 @@ import { expandRegexReplacement } from '@/utils/searchReplace'
 import { findTextMatches, type MatchedRange, type SearchSpec } from './searchMatcher'
 import type { SearchService, SearchResult, ReplaceResult } from './types'
 import { clearAllCodeBlockSearch } from './codeBlockSearchHighlight'
+import { useSearchStore } from '@/stores/search'
 
 interface CmSearchState {
   matches: MatchedRange[]
@@ -87,6 +88,46 @@ export const codeMirrorSearchHighlight = (): Extension => {
   return [searchHighlightField, searchHighlightPlugin, searchHighlightTheme]
 }
 
+interface CmMatch extends MatchedRange {
+  preview?: string
+  previewStart?: number
+  previewEnd?: number
+  matchedText?: string
+  kind?: 'source'
+  line?: number
+  column?: number
+}
+
+function enrichMatches(view: EditorView, matches: MatchedRange[]): CmMatch[] {
+  const doc = view.state.doc
+  return matches.map(match => {
+    const line = doc.lineAt(match.from)
+    const column = match.from - line.from
+    const length = match.to - match.from
+    const previewStart = Math.max(0, column - 40)
+    const previewEnd = Math.min(line.text.length, column + length + 40)
+    return {
+      ...match,
+      preview: line.text.slice(previewStart, previewEnd),
+      previewStart: column - previewStart,
+      previewEnd: column - previewStart + length,
+      matchedText: line.text.slice(column, column + length),
+      kind: 'source',
+      line: line.number,
+      column: column + 1,
+    }
+  })
+}
+
+function getSearchStoreSafe(): ReturnType<typeof useSearchStore> | null {
+  try {
+    return useSearchStore()
+  } catch {
+    // 单测/无 Pinia 环境（EditorPool 直接构造服务）下静默降级
+    return null
+  }
+}
+
 const queryKey = (spec: SearchSpec): string =>
   `${spec.caseSensitive ? 1 : 0}${spec.wholeWord ? 1 : 0}${spec.regexp ? 1 : 0}:${spec.search}`
 
@@ -120,37 +161,58 @@ export class CodeMirrorSearchService implements SearchService {
 
     const spec: SearchSpec = config
     const result = findTextMatches(view.state.doc.toString(), spec)
+    const matches = enrichMatches(view, result.matches)
     this.lastSpec = spec
 
-    if (result.error || result.matches.length === 0) {
+    const store = getSearchStoreSafe()
+    if (store) store.currentQuery = spec
+
+    if (result.error || matches.length === 0) {
       this.lastQueryKey = queryKey(spec)
       this.lastActiveIndex = -1
+      if (store) {
+        store.currentMatches = []
+        store.totalMatches = 0
+        store.currentIndex = -1
+      }
       this.applyState([], -1)
       return { current: 0, total: 0 }
     }
 
     const key = queryKey(spec)
     let activeIndex = 0
-    if (key === this.lastQueryKey && this.lastActiveIndex >= 0 && this.lastActiveIndex < result.matches.length) {
+    if (key === this.lastQueryKey && this.lastActiveIndex >= 0 && this.lastActiveIndex < matches.length) {
       activeIndex = this.lastActiveIndex
     }
     this.lastQueryKey = key
 
-    this.applyState(result.matches, activeIndex)
+    if (store) {
+      store.currentMatches = matches
+      store.totalMatches = matches.length
+      store.currentIndex = activeIndex
+    }
+    this.applyState(matches, activeIndex)
 
     if (options?.select !== false) {
-      const target = result.matches[activeIndex]
+      const target = matches[activeIndex]
       view.dispatch({
         selection: { anchor: target.from, head: target.to },
         scrollIntoView: true,
       })
     }
 
-    return { current: activeIndex, total: result.matches.length }
+    return { current: activeIndex, total: matches.length }
   }
 
   clear(): void {
     clearAllCodeBlockSearch()
+    const store = getSearchStoreSafe()
+    if (store) {
+      store.currentQuery = null
+      store.currentMatches = []
+      store.totalMatches = 0
+      store.currentIndex = -1
+    }
     this.lastSpec = null
     this.lastQueryKey = ''
     this.lastActiveIndex = -1
@@ -177,6 +239,8 @@ export class CodeMirrorSearchService implements SearchService {
       effects: setCmSearchState.of({ matches, activeIndex: nextIndex }),
     })
     this.lastActiveIndex = nextIndex
+    const store = getSearchStoreSafe()
+    if (store) store.currentIndex = nextIndex
     return { current: nextIndex, total: matches.length }
   }
 
@@ -200,6 +264,8 @@ export class CodeMirrorSearchService implements SearchService {
       effects: setCmSearchState.of({ matches, activeIndex: prevIndex }),
     })
     this.lastActiveIndex = prevIndex
+    const store = getSearchStoreSafe()
+    if (store) store.currentIndex = prevIndex
     return { current: prevIndex, total: matches.length }
   }
 
@@ -231,8 +297,14 @@ export class CodeMirrorSearchService implements SearchService {
     }
 
     const after = findTextMatches(view.state.doc.toString(), spec)
-    const newMatches = after.matches
+    const newMatches = enrichMatches(view, after.matches)
+    const store = getSearchStoreSafe()
+    if (store) {
+      store.currentMatches = newMatches
+      store.totalMatches = newMatches.length
+    }
     if (newMatches.length === 0) {
+      if (store) store.currentIndex = -1
       this.applyState([], -1)
       return { current: 0, total: 0 }
     }
@@ -245,6 +317,7 @@ export class CodeMirrorSearchService implements SearchService {
       effects: setCmSearchState.of({ matches: newMatches, activeIndex: nextIndex }),
     })
     this.lastActiveIndex = nextIndex
+    if (store) store.currentIndex = nextIndex
     return { current: nextIndex, total: newMatches.length }
   }
 
@@ -272,8 +345,15 @@ export class CodeMirrorSearchService implements SearchService {
     }
 
     const after = findTextMatches(view.state.doc.toString(), spec)
-    this.applyState(after.matches, after.matches.length > 0 ? 0 : -1)
-    this.lastActiveIndex = after.matches.length > 0 ? 0 : -1
+    const newMatches = enrichMatches(view, after.matches)
+    const store = getSearchStoreSafe()
+    if (store) {
+      store.currentMatches = newMatches
+      store.totalMatches = newMatches.length
+      store.currentIndex = newMatches.length > 0 ? 0 : -1
+    }
+    this.applyState(newMatches, newMatches.length > 0 ? 0 : -1)
+    this.lastActiveIndex = newMatches.length > 0 ? 0 : -1
     return { replaced: matches.length }
   }
 }

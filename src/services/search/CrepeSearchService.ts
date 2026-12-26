@@ -6,7 +6,7 @@ import { $prose } from '@milkdown/kit/utils'
 import type { SearchConfig } from '@/utils/search'
 import { expandRegexReplacement } from '@/utils/searchReplace'
 import { findTextMatches, type SearchSpec } from './searchMatcher'
-import { commonMarksAt } from './replaceMarks'
+import { leadingMarksAt } from './replaceMarks'
 import type { SearchService, SearchResult, ReplaceResult } from './types'
 import { useSearchStore } from '@/stores/search'
 import { publishCodeBlockSearchState, clearAllCodeBlockSearch, updateCodeBlockSearchMatches, type GlobalCodeBlockMatch } from './codeBlockSearchHighlight'
@@ -25,6 +25,12 @@ interface MatchInfo {
   matchStart?: number
   /** ProseMirror position of the enclosing code_block node (for position conversion) */
   codeBlockPmPos?: number
+  /** 侧栏结果用的上下文片段（纯文本） */
+  preview?: string
+  previewStart?: number
+  previewEnd?: number
+  matchedText?: string
+  kind?: 'text' | 'code'
 }
 
 const searchPluginKey = new PluginKey<SearchState>('search-highlight')
@@ -37,6 +43,90 @@ interface SearchState {
   matches: MatchInfo[]
 }
 
+
+interface SearchBlockMeta {
+  contentStart: number
+  end: number
+  text: string
+  kind: 'text' | 'code'
+  indexByPos: Map<number, number>
+}
+
+function collectSearchBlocks(doc: Node): SearchBlockMeta[] {
+  const blocks: SearchBlockMeta[] = []
+  doc.descendants((node: Node, pos: number) => {
+    if (node.type.name === 'code_block') {
+      const text = node.textContent
+      const contentStart = pos + 1
+      const indexByPos = new Map<number, number>()
+      for (let i = 0; i < text.length; i++) indexByPos.set(contentStart + i, i)
+      blocks.push({ contentStart, end: contentStart + node.content.size, text, kind: 'code', indexByPos })
+      return false
+    }
+
+    if (node.isTextblock) {
+      let text = ''
+      let charIndex = 0
+      const indexByPos = new Map<number, number>()
+      node.descendants((child: Node, childPos: number) => {
+        if (child.isText && child.text) {
+          const absolute = pos + 1 + childPos
+          for (let i = 0; i < child.text.length; i++) {
+            indexByPos.set(absolute + i, charIndex)
+            charIndex++
+          }
+          text += child.text
+        } else if (child.isLeaf || child.isInline) {
+          // 换行/图片等 inline 原子：占一个预览字符，但不参与命中
+          indexByPos.set(pos + 1 + childPos, charIndex)
+          text += child.type.name === 'hard_break' ? '\n' : ' '
+          charIndex++
+        }
+        return true
+      })
+      blocks.push({ contentStart: pos + 1, end: pos + 1 + node.content.size, text, kind: 'text', indexByPos })
+      return false
+    }
+
+    return true
+  })
+  return blocks
+}
+
+function enrichMatches(doc: Node, matches: MatchInfo[]): void {
+  const blocks = collectSearchBlocks(doc)
+  let blockIndex = 0
+
+  for (const match of matches) {
+    while (blockIndex < blocks.length && blocks[blockIndex].end <= match.from) blockIndex++
+    const block = blocks[blockIndex]
+    if (!block || match.from < block.contentStart || match.from > block.end) continue
+
+    const local = block.indexByPos.get(match.from)
+    if (local === undefined) continue
+    const length = Math.max(0, match.to - match.from)
+    const matchedText = block.text.slice(local, local + length)
+
+    let previewStart: number
+    let previewEnd: number
+    if (block.kind === 'code') {
+      const lineStart = block.text.lastIndexOf('\n', local - 1) + 1
+      const nextBreak = block.text.indexOf('\n', local)
+      const lineEnd = nextBreak === -1 ? block.text.length : nextBreak
+      previewStart = Math.max(lineStart, local - 40)
+      previewEnd = Math.min(lineEnd, local + length + 40)
+    } else {
+      previewStart = Math.max(0, local - 40)
+      previewEnd = Math.min(block.text.length, local + length + 40)
+    }
+
+    match.preview = block.text.slice(previewStart, previewEnd)
+    match.previewStart = local - previewStart
+    match.previewEnd = local - previewStart + length
+    match.matchedText = matchedText
+    match.kind = block.kind
+  }
+}
 
 export function findAllMatches(doc: Node, query: SearchQuery): MatchInfo[] {
   const matches: MatchInfo[] = []
@@ -127,6 +217,7 @@ export function findAllMatches(doc: Node, query: SearchQuery): MatchInfo[] {
 
   if (queryError) return []
   matches.sort((a, b) => a.from - b.from || a.to - b.to)
+  enrichMatches(doc, matches)
   return matches
 }
 
@@ -486,7 +577,7 @@ export class CrepeSearchService implements SearchService {
 
     // Single dispatch: replacement + find next match + set selection (tiptap replaceResult pattern)
     const tr = state.tr
-    const marks = commonMarksAt(state.doc, match.from, match.to)
+    const marks = leadingMarksAt(state.doc, match.from, match.to)
     if (replacedText === '') {
       tr.delete(match.from, match.to)
     } else {
@@ -553,7 +644,7 @@ export class CrepeSearchService implements SearchService {
         ? expandRegexReplacement(replacement, match.match)
         : replacement
 
-      const marks = commonMarksAt(initialState.doc, match.from, match.to)
+      const marks = leadingMarksAt(initialState.doc, match.from, match.to)
       tr = replacedText === ''
         ? tr.delete(match.from, match.to)
         : tr.replaceWith(match.from, match.to, initialState.schema.text(replacedText, marks))

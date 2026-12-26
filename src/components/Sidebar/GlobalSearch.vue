@@ -160,7 +160,7 @@
               class="match-item"
               @click="handleMatchClick(result, match)"
             >
-              <span class="match-line">{{ match.line }}:{{ match.column }}</span>
+              <span class="match-line">{{ match.engine ? match.kindLabel : `${match.line}:${match.column}` }}</span>
               <span
                 class="match-text"
                 v-html="match.highlightedText"

@@ -169,7 +169,13 @@ documentOutline: '文档大纲',
     matchEmpty: '正则表达式匹配空字符串',
     linkToCurrentFile: '在当前文件中查找',
     summary: '{files} 个文件，{matches} 处匹配',
-    replaced: '已替换 {count} 处匹配'
+    replaced: '已替换 {count} 处匹配',
+    kindText: '正文',
+    kindCode: '代码块',
+    kindSource: '源码',
+    scopeSource: '源码侧',
+    scopePreview: '预览侧',
+    wholeWordHint: '整词匹配（主要对英文单词生效）'
   },
   settings: {
     general: '通用',
@@ -716,7 +722,13 @@ documentOutline: 'Document Outline',
     matchEmpty: 'RegExp matches empty string',
     linkToCurrentFile: 'Search in Current File',
     summary: '{files} files, {matches} matches',
-    replaced: 'Replaced {count} matches'
+    replaced: 'Replaced {count} matches',
+    kindText: 'Text',
+    kindCode: 'Code Block',
+    kindSource: 'Source',
+    scopeSource: 'Source pane',
+    scopePreview: 'Preview pane',
+    wholeWordHint: 'Whole word (mainly affects English words)'
   },
   settings: {
     general: 'General',

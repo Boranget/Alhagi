@@ -15,6 +15,10 @@ describe('findTextMatches — 统一搜索语义', () => {
     expect(findTextMatches('Alpha alpha', spec('alpha', { caseSensitive: true })).matches.map(m => m.from)).toEqual([6])
   })
 
+  it('中文整词仍能命中连续字（\b 将中文视为非单词字符）', () => {
+    expect(findTextMatches('顾念笔记', spec('笔记', { wholeWord: true })).matches).toHaveLength(1)
+  })
+
   it('整词不做子串误命中', () => {
     expect(findTextMatches('alphabet alpha', spec('alpha', { wholeWord: true })).matches).toEqual([
       { from: 9, to: 14, match: undefined },

@@ -15,7 +15,21 @@ interface SearchQuery {
  */
 export const useSearchStore = defineStore('search', () => {
   const currentQuery = ref<SearchQuery | null>(null)
-  const currentMatches = ref<Array<{ from: number; to: number; match?: RegExpExecArray; matchStart?: number; codeBlockPmPos?: number }>>([])
+  const currentMatches = ref<Array<{
+    from: number
+    to: number
+    match?: RegExpExecArray
+    matchStart?: number
+    codeBlockPmPos?: number
+    /** 结果列表用的上下文片段与命中偏移 */
+    preview?: string
+    previewStart?: number
+    previewEnd?: number
+    matchedText?: string
+    kind?: 'text' | 'code' | 'source'
+    line?: number
+    column?: number
+  }>>([])
   const currentIndex = ref(-1)
   const totalMatches = ref(0)
 

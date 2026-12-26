@@ -55,6 +55,12 @@
             >
             <div class="controls">
               <span
+                v-if="scopeLabel"
+                class="scope-badge"
+              >
+                {{ scopeLabel }}
+              </span>
+              <span
                 v-if="searchQuery && matchCount > 0"
                 class="search-result"
               >
@@ -71,7 +77,7 @@
               <span
                 class="option-btn is-whole-word"
                 :class="{ 'active': options.wholeWord }"
-                :title="t('search.wholeWord')"
+                :title="t('search.wholeWordHint')"
                 @click.stop="toggleOption('wholeWord')"
               >
                 Ab
@@ -211,6 +217,11 @@ import { t } from '@/services/i18n'
 import { useWorkspaceSearch } from '@/composables/useWorkspaceSearch'
 import { eventBus, AppEvents } from '@adapters/composables/useEventBus'
 import { getEditorServiceGateway } from '@adapters/gateways/EditorServiceGateway'
+
+const props = defineProps<{
+  /** 分屏时提示当前搜索作用在哪一侧 */
+  scopeLabel?: string
+}>()
 
 const {
   searchQuery,
@@ -509,6 +520,15 @@ defineExpose({
   gap: 2px;
   color: var(--text-secondary);
   
+  .scope-badge {
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--bg-secondary, rgba(0, 0, 0, 0.06));
+    color: var(--text-secondary);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
   .search-result {
     height: 20px;
     margin-right: 6px;
