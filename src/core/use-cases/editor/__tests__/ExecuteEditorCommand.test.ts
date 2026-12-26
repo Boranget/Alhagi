@@ -9,6 +9,7 @@ function createMockEditorCommands(): IEditorCommands {
     toggleStrikethrough: vi.fn(),
     toggleInlineCode: vi.fn(),
     toggleLink: vi.fn(),
+    insertLink: vi.fn(),
     toggleHighlight: vi.fn(),
     toggleHeading: vi.fn(),
     toggleParagraph: vi.fn(),

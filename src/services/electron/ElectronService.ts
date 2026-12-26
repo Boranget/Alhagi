@@ -110,6 +110,20 @@ export class ElectronService {
     return await this.api.saveBinaryFile(filePath, content)
   }
 
+  async exportText(
+    content: string,
+    defaultPath: string,
+    format: 'html' | 'txt' | 'md',
+  ): Promise<IPCResponse<string | null>> {
+    if (!this.api) return { success: false }
+    return await this.api.exportText(content, defaultPath, format)
+  }
+
+  async exportPdf(html: string, defaultPath: string): Promise<IPCResponse<string | null>> {
+    if (!this.api) return { success: false }
+    return await this.api.exportPdf(html, defaultPath)
+  }
+
   async ensureDirectory(dirPath: string): Promise<IPCResponse<boolean>> {
     if (!this.api) return { success: false }
     return await this.api.ensureDirectory(dirPath)

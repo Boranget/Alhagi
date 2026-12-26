@@ -63,6 +63,14 @@ export class EditorServiceGateway implements IEditorProvider {
     return this.adapter.getMarkdown(tabId)
   }
 
+  hasPendingChanges(tabId?: string): boolean {
+    return this.adapter.hasPendingChanges?.(tabId) ?? false
+  }
+
+  syncSelectionFromDom(tabId?: string): void {
+    this.adapter.syncSelectionFromDom?.(tabId)
+  }
+
   getHTML(tabId?: string): string {
     return this.adapter.getHTML(tabId)
   }
@@ -107,6 +115,10 @@ export class EditorServiceGateway implements IEditorProvider {
   // 导航
   scrollToHeading(pos: number): void {
     return this.adapter.scrollToHeading(pos)
+  }
+
+  scrollToLine(line: number): void {
+    return this.adapter.scrollToLine?.(line)
   }
 
   // 事件订阅

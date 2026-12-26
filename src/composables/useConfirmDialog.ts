@@ -1,10 +1,14 @@
 import { reactive } from 'vue'
 
+export type ConfirmResult = 'confirm' | 'cancel' | 'extra'
+
 export interface ConfirmOptions {
   title?: string
   message: string
   confirmText?: string
   cancelText?: string
+  /** 第三个按钮文案（如「不保存」）。不传则只显示两个按钮。 */
+  extraText?: string
   danger?: boolean
 }
 
@@ -14,13 +18,13 @@ interface ConfirmState extends Required<ConfirmOptions> {
 
 interface ConfirmRequest {
   options: ConfirmOptions
-  resolve: (value: boolean) => void
+  resolve: (value: ConfirmResult) => void
 }
 
 // 模块级闭包：共享同一份状态，但不在模块顶层暴露 queue/activeResolve
 let _sharedState: ReturnType<typeof reactive<ConfirmState>> | null = null
 const _queue: ConfirmRequest[] = []
-let _activeResolve: ((value: boolean) => void) | undefined
+let _activeResolve: ((value: ConfirmResult) => void) | undefined
 
 function getSharedState() {
   if (!_sharedState) {
@@ -30,6 +34,7 @@ function getSharedState() {
       message: '',
       confirmText: '确定',
       cancelText: '取消',
+      extraText: '',
       danger: false,
     })
   }
@@ -41,6 +46,7 @@ function applyOptions(state: ConfirmState, options: ConfirmOptions): void {
   state.message = options.message
   state.confirmText = options.confirmText ?? '确定'
   state.cancelText = options.cancelText ?? '取消'
+  state.extraText = options.extraText ?? ''
   state.danger = options.danger ?? false
 }
 
@@ -57,6 +63,14 @@ function showNext(state: ConfirmState): void {
   state.visible = true
 }
 
+function requestConfirm(options: ConfirmOptions): Promise<ConfirmResult> {
+  const state = getSharedState()
+  return new Promise<ConfirmResult>((resolve) => {
+    _queue.push({ options, resolve })
+    if (!state.visible) showNext(state)
+  })
+}
+
 /**
  * 应用内确认弹窗。
  *
@@ -67,19 +81,29 @@ function showNext(state: ConfirmState): void {
 export function useConfirmDialog() {
   const state = getSharedState()
 
+  /** 两按钮确认：返回 true 表示点了确认。 */
   function confirm(options: ConfirmOptions): Promise<boolean> {
-    return new Promise<boolean>((resolve) => {
-      _queue.push({ options, resolve })
-      if (!state.visible) showNext(state)
-    })
+    return requestConfirm(options).then(result => result === 'confirm')
   }
 
-  function close(result: boolean): void {
+  /**
+   * 三按钮确认（如 保存并关闭 / 不保存 / 取消）。
+   * 未传 extraText 时不会返回 'extra'。
+   */
+  function confirmWithExtra(options: ConfirmOptions): Promise<ConfirmResult> {
+    return requestConfirm(options)
+  }
+
+  function close(result: boolean | ConfirmResult): void {
     if (!state.visible) return
+
+    const normalized: ConfirmResult = typeof result === 'boolean'
+      ? (result ? 'confirm' : 'cancel')
+      : result
 
     const resolve = _activeResolve
     const nextRequest = _queue.shift()
-    resolve?.(result)
+    resolve?.(normalized)
 
     if (nextRequest) {
       _activeResolve = nextRequest.resolve
@@ -91,5 +115,5 @@ export function useConfirmDialog() {
     state.visible = false
   }
 
-  return { state, confirm, close }
+  return { state, confirm, confirmWithExtra, close }
 }

@@ -2,13 +2,17 @@ import { ref, reactive, computed, onUnmounted, onMounted, watch } from 'vue'
 import { useTabsStore } from '@/stores/tabs'
 import { useFileExplorerStore } from '@/stores/fileExplorer'
 import { useSearchStore } from '../stores/search'
-import { SearchConfig, findMatchesInContent } from '@/utils/search'
+import { SearchConfig } from '@/utils/search'
 import { xssSanitizer } from '@/services/xssSanitizer'
 import { debounce } from '@/utils/helpers'
 import { useSearch } from './useSearch'
 import { eventBus as defaultEventBus, AppEvents } from '@/events/eventBus'
 import type { IEventBus } from '@core/domain/ports/gateways/IEventBus'
 import { useToast } from './useToast'
+import { useTabService } from '@/services/tabService'
+import { CrepeSearchService } from '@/services/search/CrepeSearchService'
+import { getEditorServiceGateway } from '@adapters/gateways/EditorServiceGateway'
+import type { SearchService } from '@/services/search/types'
 
 /** 导航锁超时：防止快速连续点击 */
 const NAVIGATE_LOCK_MS = 500
@@ -45,6 +49,7 @@ export function useWorkspaceSearch(bus?: IEventBus) {
   const searchStore = useSearchStore()
   const searchService = useSearch()
   const toast = useToast()
+  const tabService = useTabService()
 
   const isVisible = ref(false)
   const searchQuery = ref('')
@@ -264,8 +269,13 @@ export function useWorkspaceSearch(bus?: IEventBus) {
         caseSensitive: options.caseSensitive,
         wholeWord: options.wholeWord,
         useRegex: options.regex,
-        includePatterns: options.include ? [options.include] : ['.*\\.md$', '.*\\.markdown$', '.*\\.txt$'],
-        excludePatterns: options.exclude ? options.exclude.split(',').map(s => s.trim()) : ['node_modules', '.git', 'dist']
+        // 支持 "*.md, *.txt" 这种逗号分隔写法；留空使用主进程默认范围
+        includePatterns: options.include
+          ? options.include.split(',').map(s => s.trim()).filter(Boolean)
+          : undefined,
+        excludePatterns: options.exclude
+          ? options.exclude.split(',').map(s => s.trim()).filter(Boolean)
+          : ['node_modules', '.git', 'dist']
       }
       window.electronAPI.searchInDirectory(folderPath, searchQuery.value, searchOptions).then(response => {
         if (response && response.success && response.data) {
@@ -342,21 +352,83 @@ export function useWorkspaceSearch(bus?: IEventBus) {
     }
   }
 
+  // 全局结果里的 index 是「跨文件的扁平 match 序号」，不是文件序号：
+  // 先遍历分组把它换成 (文件, 该文件内的第几处)。
   function scrollToMatch(index: number) {
-    const match = results.value[index]
-    if (!match) return
-    const tab = tabsStore.getAllTabs().find(t => t.id === match.file)
-    if (tab && tab.id !== tabsStore.activeTabId) {
+    let remaining = index
+    for (const result of results.value) {
+      if (remaining < result.matches.length) {
+        void revealMatch(result, result.matches[remaining])
+        return
+      }
+      remaining -= result.matches.length
+    }
+  }
+
+  function getRevealSearchService(): SearchService | null {
+    try {
+      const gateway = getEditorServiceGateway()
+      return gateway.getViewMode() === 'source'
+        ? gateway.getCMSearchService()
+        : new CrepeSearchService(() => gateway.getView())
+    } catch {
+      // 单测/无编辑器环境（gateway 未初始化）：跳转定位退化为仅打开文件。
+      return null
+    }
+  }
+
+  async function waitForEditorView(tabId: string, timeoutMs = 2000): Promise<boolean> {
+    const gateway = getEditorServiceGateway()
+    const deadline = Date.now() + timeoutMs
+    while (Date.now() < deadline) {
+      if (tabsStore.activeTabId === tabId && gateway.getView()) return true
+      await new Promise(resolve => setTimeout(resolve, 50))
+    }
+    return false
+  }
+
+  /**
+   * 打开/切换到命中的文件，并把编辑器定位到该文件内的第 N 处匹配。
+   *
+   * 之前只做 `tabs.find(t => t.id === result.file)`：folder 范围的结果里
+   * `file` 是**文件路径**而不是 tab id，点一下毫无反应；即便切到了 tab，
+   * 也没有任何滚动/选中，用户看不到命中的那一行。
+   */
+  async function revealMatch(result: SearchResult, match: SearchMatch): Promise<void> {
+    const allTabs = tabsStore.getAllTabs()
+    const targetPath = result.filePath ?? result.file
+    let tab = allTabs.find(t => t.id === result.file)
+      ?? allTabs.find(t => t.filePath === targetPath)
+
+    if (!tab && result.filePath) {
+      // openRecentFile：已在本窗口打开→切换；已在其他窗口打开→聚焦那个窗口；
+      // 否则读文件并新建 tab。返回 null 表示"已在别处处理"，直接结束。
+      const opened = await tabService.openRecentFile(result.filePath)
+      if (!opened) return
+      tab = opened
+    }
+    if (!tab) return
+
+    if (tabsStore.activeTabId !== tab.id) {
       tabsStore.switchTab(tab.id)
     }
-    const config = getSearchConfig()
-    const activeTab = tabsStore.activeTab
-    if (activeTab) {
-      const matches = findMatchesInContent(activeTab.content, config)
-      const matchInfo = matches[index]
-      if (matchInfo) {
-        tabsStore.updateTab(tabsStore.activeTabId!, { cursor: { from: matchInfo.from, to: matchInfo.to } })
-      }
+
+    const indexInFile = Math.max(0, result.matches.indexOf(match))
+    const service = getRevealSearchService()
+    if (!service) return
+    if (!await waitForEditorView(tab.id)) return
+
+    // 清掉上一次查询残留的 activeIndex，保证从第一处开始数。
+    service.clear()
+    const found = service.search(getSearchConfig())
+    if (found.total === 0) return
+    for (let i = 0; i < indexInFile && i < found.total - 1; i++) {
+      service.findNext()
+    }
+
+    // 从侧栏点结果后焦点还在结果列表上，用户接着敲字会落进搜索框而不是正文。
+    if (getEditorServiceGateway().getViewMode() !== 'source') {
+      getEditorServiceGateway().focus()
     }
   }
 
@@ -458,18 +530,15 @@ export function useWorkspaceSearch(bus?: IEventBus) {
     else expandedFiles.value.add(file)
   }
 
-  function handleMatchClick(result: SearchResult, _match: SearchMatch) {
-    const tab = tabsStore.getAllTabs().find(t => t.id === result.file)
-    if (tab) {
-      tabsStore.switchTab(tab.id)
-      if (searchMode.value === 'floating') {
-        linkedFromGlobalSearch.value = true
-        searchScope.value = 'file'
-        if (linkResetTimer) clearTimeout(linkResetTimer)
-        linkResetTimer = setTimeout(() => {
-          linkedFromGlobalSearch.value = false
-        }, LINK_RESET_DELAY_MS)
-      }
+  function handleMatchClick(result: SearchResult, match: SearchMatch) {
+    void revealMatch(result, match)
+    if (searchMode.value === 'floating') {
+      linkedFromGlobalSearch.value = true
+      searchScope.value = 'file'
+      if (linkResetTimer) clearTimeout(linkResetTimer)
+      linkResetTimer = setTimeout(() => {
+        linkedFromGlobalSearch.value = false
+      }, LINK_RESET_DELAY_MS)
     }
   }
 
@@ -534,6 +603,16 @@ export function useWorkspaceSearch(bus?: IEventBus) {
     () => {
       if (searchQuery.value.trim()) {
         performSearch()
+      }
+    }
+  )
+
+  // 包含/排除模式是逐字输入的，防抖后再重查，避免每敲一个字符跑一次 ripgrep
+  watch(
+    () => [options.include, options.exclude],
+    () => {
+      if (searchQuery.value.trim()) {
+        debouncedSearch()
       }
     }
   )

@@ -1,4 +1,4 @@
-﻿import { Plugin, PluginKey } from '@milkdown/kit/prose/state'
+﻿import { Plugin, PluginKey, TextSelection } from '@milkdown/kit/prose/state'
 import type { EditorView } from '@milkdown/kit/prose/view'
 import { ImageInsertService } from '@/services/image/ImageInsertService'
 import type { ImageInsertOptions } from '@core/entities/image/ImageInsertOptions'
@@ -58,6 +58,49 @@ export function createImagePastePlugin(
           }
 
           return false
+        },
+        // 从资源管理器拖图片进编辑器：不接管的话，Crepe 内置图片块会直接
+        // 用 blob: URL 插入，文档里存下的是一段只在当前会话有效的临时链接，
+        // 重启后必然裂图。这里和粘贴走同一条 ImageInsertService 路径，
+        // 把图片真正复制到仓库目录。
+        drop: (view: EditorView, event: DragEvent) => {
+          const dataTransfer = event.dataTransfer
+          if (!dataTransfer) return false
+          const files = Array.from(dataTransfer.files ?? []).filter(file => file.type.startsWith('image/'))
+          if (files.length === 0) return false
+
+          event.preventDefault()
+          event.stopPropagation()
+
+          // 把光标移动到落点：拖动前用户可能停在别处，否则图片会插到
+          // 上一次的光标位置，看起来像"拖到 A 处却出现在 B 处"。
+          const coords = view.posAtCoords({ left: event.clientX, top: event.clientY })
+          if (coords) {
+            const selection = TextSelection.near(view.state.doc.resolve(coords.pos))
+            view.dispatch(view.state.tr.setSelection(selection))
+          }
+          view.focus()
+
+          // 多张图按顺序插入：每张都要落盘，并行发起会让插入顺序随机。
+          void (async () => {
+            for (const file of files) {
+              await handleFilePaste(file, imageInsertService, getOptions(), getContext())
+            }
+          })()
+          return true
+        },
+        dragover: (_view: EditorView, event: DragEvent) => {
+          const items = event.dataTransfer?.items
+          if (!items) return false
+          const hasImageFile = Array.from(items).some(
+            item => item.kind === 'file' && item.type.startsWith('image/')
+          )
+          if (!hasImageFile) return false
+          // 必须在这里 preventDefault 才算"允许放下"，同时覆盖掉
+          // Crepe 图片块默认的 blob 上传行为。
+          event.preventDefault()
+          if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+          return true
         },
       },
     },

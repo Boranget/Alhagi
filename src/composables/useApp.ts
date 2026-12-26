@@ -16,6 +16,7 @@ import { useToast } from '@/composables/useToast'
 import { useSelectDialog } from '@/composables/useSelectDialog'
 import { getEditorServiceGateway } from '@adapters/gateways/EditorServiceGateway'
 import { useTabActions } from '@/composables/useTabActions'
+import { useTabService } from '@/services/tabService'
 import { isLargeDocumentContent } from '@/utils/largeDocument'
 import { restoreDetachedTab, confirmTabTransferred } from '@/services/crossWindowTab'
 
@@ -35,10 +36,11 @@ export function useApp(bus?: IEventBus) {
   const prefsStore = usePreferencesStore()
   const fileStore = useFileExplorerStore()
   const editorGateway = getEditorServiceGateway()
-  const { confirm } = useConfirmDialog()
+  const { confirmWithExtra } = useConfirmDialog()
   const toast = useToast()
   const selectDialog = useSelectDialog()
   const { createTab } = useTabActions()
+  const tabService = useTabService()
 
   const { initialize: initWritingEnhancement, cleanup: cleanupWritingEnhancement } = useWritingEnhancement()
   const { captureEditor, copyCaptureToClipboard, downloadCapture } = useCapture()
@@ -162,6 +164,25 @@ export function useApp(bus?: IEventBus) {
     return stopThemeWatch
   }
 
+  /**
+   * 原生窗口标题跟随当前标签：多窗口 / 任务栏切换时能看出哪扇窗开着哪个文件。
+   * 有未保存修改时前缀 ●（与标签页上的圆点一致）。
+   */
+  const setupWindowTitleWatch = () => {
+    return watch(
+      () => {
+        const tab = tabsStore.activeTab
+        if (!tab) return '顾念笔记 - Alhagi'
+        const dirty = tab.isDirty ? '● ' : ''
+        return `${dirty}${tab.title} - 顾念笔记 Alhagi`
+      },
+      (title) => {
+        document.title = title
+      },
+      { immediate: true },
+    )
+  }
+
   const setupSystemThemeListener = () => {
     let systemThemeListener: ((e: MediaQueryListEvent) => void) | null = null
 
@@ -201,13 +222,26 @@ export function useApp(bus?: IEventBus) {
         .join('、')
       const suffix = dirtyTabs.length > 3 ? ` 等 ${dirtyTabs.length} 个文件` : ''
 
-      allowClose = await confirm({
+      const action = await confirmWithExtra({
         title: '未保存的更改',
-        message: `${dirtyNames}${suffix} 有未保存的更改，确定要关闭窗口吗？`,
-        confirmText: '关闭窗口',
+        message: `${dirtyNames}${suffix} 有未保存的更改。`,
+        confirmText: '全部保存并关闭',
+        extraText: '不保存',
         cancelText: '取消',
         danger: true,
       })
+      if (action === 'cancel') {
+        allowClose = false
+      } else if (action === 'confirm') {
+        for (const tab of dirtyTabs) {
+          const saved = await tabService.saveFile(tab.id)
+          if (!saved) {
+            toast.error(`保存「${tab.title}」失败，未关闭窗口`)
+            allowClose = false
+            break
+          }
+        }
+      }
     }
 
     if (allowClose) saveCurrentSession()
@@ -264,6 +298,7 @@ export function useApp(bus?: IEventBus) {
 
     const { startListening, stopListening } = setupSystemThemeListener()
     const stopThemeWatch = setupThemeWatchers()
+    const stopTitleWatch = setupWindowTitleWatch()
     const eventUnsubscribers = setupEventListeners()
     // 字体大小 / 行高 → CSS 变量同步：watchEffect 跟随 store 单例，仅装载一次。
     setupEditorTypography()
@@ -318,6 +353,7 @@ export function useApp(bus?: IEventBus) {
     bootCleanup = () => {
       stopListening()
       stopThemeWatch()
+      stopTitleWatch()
       eventUnsubscribers.forEach(unsub => unsub())
       stopCloseRequest?.()
       window.removeEventListener('beforeunload', saveCurrentSession)

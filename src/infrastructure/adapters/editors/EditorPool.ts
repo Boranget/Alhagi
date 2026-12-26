@@ -17,6 +17,8 @@ import type { ViewMode } from '@shared/types'
 import { codeBlockSearchHighlight } from '@/services/search/codeBlockSearchHighlight'
 import { t } from '@/services/i18n'
 import { createImagePastePlugin } from '@/plugins/imagePastePlugin'
+import { taskListPlugin } from '@/plugins/taskListPlugin'
+import { inlineMarksPlugin } from '@/plugins/inlineMarksPlugin'
 import { focusModePlugin, focusModePluginKey } from '@/plugins/focusModePlugin'
 import { ImageInsertService } from '@/services/image/ImageInsertService'
 import { ImageStorageGateway } from '@adapters/gateways/image/ImageStorageGateway'
@@ -26,7 +28,7 @@ import { useFileSystemGateway } from '@adapters/gateways/FileSystemGateway'
 import { join, isAbsolute, normalizePath } from '@/services/image/strategies/pathUtils'
 import { isLargeDocumentContent } from '@/utils/largeDocument'
 
-import { createCodeMirrorView, updateEditorTheme, ExternalChange, type EditorView, type ThemeType } from '@/components/Editor/codemirror/setup'
+import { createCodeMirrorView, updateEditorTheme, ExternalChange, EditorView, type ThemeType } from '@/components/Editor/codemirror/setup'
 import type { EditorView as ProseMirrorEditorView } from '@milkdown/kit/prose/view'
 import { startDocumentSync, type DocumentSync } from './documentSync'
 import { resolveHistorySide, type HistorySide } from './historySide'
@@ -55,6 +57,9 @@ interface TabEditorInstance {
   docSync: DocumentSync | null
   /** applyContentToCrepe 灌入后的 PM doc 引用；listener echo 按引用比对抑制回写 */
   lastAppliedCrepeDoc: unknown | null
+  /** 最后一次提交到权威（或由权威灌入）的 ProseMirror doc 引用；
+   * 与当前 doc 引用不同 = 防抖窗口内还有未同步的编辑。 */
+  lastSyncedDoc: unknown | null
   /** PM 侧 contenteditable DOM（focusin 监听与焦点判定用） */
   crepeDom: HTMLElement | null
   /** 本 tab 内最后一次获得焦点的一侧；菜单夺焦后 undo 分派的依据 */
@@ -258,6 +263,10 @@ export class EditorPool {
           })
         })
         .use(listener)
+        // 自定义 mark / 命令插件不注册就只是"存在但不可用"：
+        // 任务列表、高亮、上下标的命令会静默失效。
+        .use(taskListPlugin)
+        .use(inlineMarksPlugin)
         .use(createImagePastePlugin(this.imageInsertService, this.getImageOptions, this.getImageContext))
         .use(focusModePlugin)
         .use(searchPlugin)
@@ -283,6 +292,7 @@ export class EditorPool {
       largeDocument,
       docSync: null,
       lastAppliedCrepeDoc: null,
+      lastSyncedDoc: null,
       crepeDom: null,
       lastFocusedEditor: null,
       compositionApplyPending: false,
@@ -315,6 +325,16 @@ export class EditorPool {
         if (tabId === this.activeTabId) this.emitContentChange(doc)
       },
     })
+
+    if (crepe) {
+      try {
+        crepe.editor.action((ctx) => {
+          instance.lastSyncedDoc = ctx.get(editorViewCtx).state.doc
+        })
+      } catch {
+        // ignore
+      }
+    }
 
     this.instances.set(tabId, instance)
     this.applyViewMode(instance)
@@ -570,6 +590,80 @@ export class EditorPool {
     }
   }
 
+  /**
+   * 把浏览器 DOM 选区同步回 ProseMirror state。
+   *
+   * Crepe 的块点击偶尔只更新了 DOM 选区而 state.selection 还是上一次的位置：
+   * 此时打开命令面板（编辑器失焦），关闭后 PM 按旧 state 恢复光标，光标会
+   * 跳到文档开头。在会抢焦点的浮层打开前调用一次即可对齐。
+   */
+  syncSelectionFromDom(tabId?: string): void {
+    const id = tabId || this.activeTabId
+    if (!id) return
+    const instance = this.instances.get(id)
+    if (!instance?.crepe) return
+    try {
+      instance.crepe.editor.action((ctx) => {
+        const view = ctx.get(editorViewCtx)
+        const domSel = window.getSelection()
+        if (!domSel || domSel.rangeCount === 0) return
+        const anchorNode = domSel.anchorNode
+        const focusNode = domSel.focusNode
+        if (!focusNode || !view.dom.contains(focusNode)) return
+        const clamp = (p: number) => Math.min(Math.max(p, 0), view.state.doc.content.size)
+        let focusPos: number
+        let anchorPos: number
+        try {
+          focusPos = clamp(view.posAtDOM(focusNode, domSel.focusOffset))
+          anchorPos = focusPos
+          if (anchorNode && view.dom.contains(anchorNode)) {
+            anchorPos = clamp(view.posAtDOM(anchorNode, domSel.anchorOffset))
+          }
+        } catch {
+          return
+        }
+        let selection: Selection
+        if (anchorPos !== focusPos) {
+          selection = TextSelection.between(
+            view.state.doc.resolve(anchorPos),
+            view.state.doc.resolve(focusPos),
+            -1,
+          )
+        } else {
+          // bias = -1：光标在单元格/段落末尾时，posAtDOM 正好落在块边界，
+          // bias = 1 会「就近向前」跳到下一个单元格（表格删列会删错列）。
+          selection = Selection.near(view.state.doc.resolve(focusPos), -1)
+        }
+        if (!selection || view.state.selection.eq(selection)) return
+        view.dispatch(view.state.tr.setSelection(selection))
+      })
+    } catch {
+      // ignore
+    }
+  }
+
+  /**
+   * 可见编辑器里是否有尚未写入权威的编辑（Crepe listener 200ms 合并窗口）。
+   * 用 doc 引用比对而非序列化，避免"未编辑但序列化归一化"造成误判。
+   */
+  hasPendingChanges(tabId?: string): boolean {
+    const id = tabId || this.activeTabId
+    if (!id) return false
+    const instance = this.instances.get(id)
+    if (!instance?.crepe) return false
+    try {
+      let pending = false
+      instance.crepe.editor.action((ctx) => {
+        const view = ctx.get(editorViewCtx)
+        if (!view || view.composing) return
+        pending = view.state.doc !== instance.lastSyncedDoc
+      })
+      return pending
+    } catch {
+      return false
+    }
+  }
+
   getMarkdown(tabId?: string): string {
     const id = tabId || this.activeTabId
     if (!id) return ''
@@ -782,6 +876,25 @@ export class EditorPool {
     })
   }
 
+  /** 源码模式下按行号定位（大纲点击）；wysiwyg/split 走 scrollToHeading。 */
+  scrollToLine(line: number, tabId?: string): void {
+    const id = tabId || this.activeTabId
+    if (!id || !Number.isFinite(line) || line < 1) return
+
+    const instance = this.instances.get(id)
+    const cmView = instance?.cmView
+    if (!cmView) return
+
+    const doc = cmView.state.doc
+    const target = doc.line(Math.min(Math.max(1, Math.floor(line)), doc.lines))
+    cmView.dispatch({
+      selection: { anchor: target.from },
+      scrollIntoView: true,
+      effects: EditorView.scrollIntoView(target.from, { y: 'start' }),
+    })
+    cmView.focus()
+  }
+
   // ============================================================
   // 图片操作
   // ============================================================
@@ -871,6 +984,7 @@ export class EditorPool {
         instance.content = currentContent
         instance.lastAppliedCrepeDoc = null
         instance.compositionApplyPending = false
+        instance.lastSyncedDoc = null
 
         // 防抖窗口内未落定的编辑可能只存在于旧 Crepe 里；重建后统一进权威，
         // watch 会把 CM 一并刷齐。内容相同则幂等跳过。
@@ -979,6 +1093,7 @@ export class EditorPool {
     if (markdown == null) return
 
     instance.docSync?.commit(markdown)
+    if (currentDoc != null) instance.lastSyncedDoc = currentDoc
   }
 
   private handleCMUpdate(tabId: string, content: string): void {
@@ -1016,7 +1131,9 @@ export class EditorPool {
 
       instance.crepe.editor.action((ctx) => {
         replaceAll(content)(ctx)
-        instance.lastAppliedCrepeDoc = ctx.get(editorViewCtx).state.doc
+        const doc = ctx.get(editorViewCtx).state.doc
+        instance.lastAppliedCrepeDoc = doc
+        instance.lastSyncedDoc = doc
       })
     } catch (e) {
       console.error('[EditorPool] applyContentToCrepe failed', e)
@@ -1147,7 +1264,24 @@ export class EditorPool {
       try {
         instance.crepe.editor.action((ctx) => {
           const view = ctx.get(editorViewCtx)
-          if (view) view.focus()
+          if (!view) return
+          // 代码块在编辑区内是一个不可编辑的节点视图（真正的输入区是内嵌
+          // CodeMirror）。此时只 focus ProseMirror 根节点，键盘事件会打在
+          // contenteditable 上，字符被直接丢弃 —— 用户看到「新建代码块后
+          // 敲字没反应」。选区是代码块节点时，把焦点交给它内部的 CM。
+          const sel = view.state.selection as unknown as {
+            from: number
+            node?: { type: { name: string } }
+          }
+          if (sel.node?.type.name === 'code_block') {
+            const dom = view.nodeDOM(sel.from)
+            const cm = dom instanceof HTMLElement ? dom.querySelector<HTMLElement>('.cm-content') : null
+            if (cm) {
+              cm.focus()
+              return
+            }
+          }
+          view.focus()
         })
       } catch {
         // ignore

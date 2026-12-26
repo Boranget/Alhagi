@@ -208,7 +208,7 @@ const tabsStore = useTabsStore()
 const { tabOrder, activeTabId, tabs } = storeToRefs(tabsStore)
 const mediator = getMediator()
 const tabService = useTabService()
-const { confirm } = useConfirmDialog()
+const { confirm, confirmWithExtra } = useConfirmDialog()
 const toast = useToast()
 const { createTab, closeTab } = useTabActions()
 
@@ -271,11 +271,22 @@ function handleGlobalClick() {
   hideContextMenu()
 }
 
-async function confirmCloseDirtyTab(tab: TabState): Promise<boolean> {
-  return await confirm({
+function closeDirtyTab(tab: TabState): Promise<'confirm' | 'cancel' | 'extra'> {
+  // 有落盘路径才谈得上「保存并关闭」；未命名标签只能确认丢弃。
+  if (!tab.filePath) {
+    return confirm({
+      title: '未保存的更改',
+      message: `"${tab.title}" 还没有保存到文件，关闭后内容会丢失。确定要关闭吗？`,
+      confirmText: '关闭',
+      cancelText: '取消',
+      danger: true,
+    }).then(ok => (ok ? 'extra' : 'cancel') as 'extra' | 'cancel')
+  }
+  return confirmWithExtra({
     title: '未保存的更改',
-    message: `文件 "${tab.title}" 有未保存的更改，确定要关闭吗？`,
-    confirmText: '关闭',
+    message: `文件 "${tab.title}" 有未保存的更改。`,
+    confirmText: '保存并关闭',
+    extraText: '不保存',
     cancelText: '取消',
     danger: true,
   })
@@ -284,8 +295,15 @@ async function confirmCloseDirtyTab(tab: TabState): Promise<boolean> {
 async function handleTabClose(tabId: string) {
   const tab = getTab(tabId)
   if (tab?.isDirty) {
-    const ok = await confirmCloseDirtyTab(tab)
-    if (!ok) return
+    const action = await closeDirtyTab(tab)
+    if (action === 'cancel') return
+    if (action === 'confirm') {
+      const saved = await tabService.saveFile(tabId)
+      if (!saved) {
+        toast.error(`保存「${tab.title}」失败，标签未关闭`)
+        return
+      }
+    }
   }
   await closeTab(tabId)
 }
@@ -317,16 +335,39 @@ async function closeCurrentTab() {
 
 async function closeOtherTabs() {
   const allTabIds = Array.from(tabs.value.keys())
+  const otherIds = allTabIds.filter(tabId => tabId !== activeTabId.value)
+  const dirtyOthers = otherIds
+    .map(tabId => getTab(tabId))
+    .filter((tab): tab is TabState => !!tab?.isDirty)
 
-  for (const tabId of allTabIds) {
-    if (tabId !== activeTabId.value) {
-      const tab = getTab(tabId)
-      if (tab?.isDirty) {
-        const ok = await confirmCloseDirtyTab(tab)
-        if (!ok) continue
-      }
-      mediator.send({ type: TabCommands.REMOVE, payload: { tabId } })
+  if (dirtyOthers.length > 0) {
+    // 一次问清"保存还是丢弃"，而不是逐个标签弹窗轰炸。
+    const action = await confirmWithExtra({
+      title: '未保存的更改',
+      message: `有 ${dirtyOthers.length} 个标签存在未保存的更改。`,
+      confirmText: '全部保存并关闭',
+      extraText: '不保存',
+      cancelText: '取消',
+      danger: true,
+    })
+    if (action === 'cancel') {
+      hideContextMenu()
+      return
     }
+    if (action === 'confirm') {
+      for (const tab of dirtyOthers) {
+        const saved = await tabService.saveFile(tab.id)
+        if (!saved) {
+          toast.error(`保存「${tab.title}」失败，已停止关闭`)
+          hideContextMenu()
+          return
+        }
+      }
+    }
+  }
+
+  for (const tabId of otherIds) {
+    mediator.send({ type: TabCommands.REMOVE, payload: { tabId } })
   }
   hideContextMenu()
 }
@@ -352,16 +393,29 @@ async function closeAllTabs() {
   const hasDirtyTab = allTabIds.some((tabId) => getTab(tabId)?.isDirty)
 
   if (hasDirtyTab) {
-    const ok = await confirm({
+    const action = await confirmWithExtra({
       title: '未保存的更改',
-      message: '有些文件有未保存的更改，确定要关闭全部吗？',
-      confirmText: '关闭全部',
+      message: '有些文件有未保存的更改。',
+      confirmText: '全部保存并关闭',
+      extraText: '不保存',
       cancelText: '取消',
       danger: true,
     })
-    if (!ok) {
+    if (action === 'cancel') {
       hideContextMenu()
       return
+    }
+    if (action === 'confirm') {
+      for (const tabId of allTabIds) {
+        const tab = getTab(tabId)
+        if (!tab?.isDirty) continue
+        const saved = await tabService.saveFile(tabId)
+        if (!saved) {
+          toast.error(`保存「${tab.title}」失败，已停止关闭`)
+          hideContextMenu()
+          return
+        }
+      }
     }
   }
 

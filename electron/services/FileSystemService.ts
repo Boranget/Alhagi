@@ -2,7 +2,7 @@
 // Alhagi FileSystemService - 全部文件 IO 的 IPC handler
 // ============================================================
 
-import { app, dialog } from 'electron'
+import { app, dialog, BrowserWindow } from 'electron'
 import path from 'node:path'
 import { promises as fs } from 'node:fs'
 import { randomUUID } from 'node:crypto'
@@ -33,6 +33,8 @@ export class FileSystemService {
     this.registerSave()
     this.registerSaveAs()
     this.registerSaveBinary()
+    this.registerExportText()
+    this.registerExportPdf()
     this.registerRead()
     this.registerReadBinary()
     this.registerOpenFolder()
@@ -197,6 +199,80 @@ export class FileSystemService {
     )
   }
 
+  /**
+   * 导出 HTML/TXT/Markdown：走应用自己的保存对话框 + 直接落盘。
+   * 之前渲染端用 <a download>，Electron 会当成浏览器下载另弹系统对话框，
+   * 既不统一也无法感知结果（失败时用户毫无反馈）。
+   */
+  private registerExportText(): void {
+    registerHandler(
+      IPC_CHANNELS.FILE.EXPORT_TEXT,
+      IPCErrorCode.FILE_SAVE_ERROR,
+      async (
+        _,
+        { content, defaultPath, format }: { content: string; defaultPath?: string; format?: 'html' | 'txt' | 'md' },
+      ) => {
+        const win = this.windowManager.getMainWindow()
+        if (!win) return createErrorResponse(IPCErrorCode.UNKNOWN_ERROR, 'Window not initialized')
+        const ext = format === 'html' ? 'html' : format === 'txt' ? 'txt' : 'md'
+        const filterName = ext === 'html' ? 'HTML' : ext === 'txt' ? '纯文本' : 'Markdown'
+        const result = await dialog.showSaveDialog(win, {
+          defaultPath: defaultPath || `untitled.${ext}`,
+          filters: [
+            { name: filterName, extensions: [ext] },
+            { name: '所有文件', extensions: ['*'] },
+          ],
+        })
+        if (result.canceled || !result.filePath) return null
+        await this.safeWriteTextFile(result.filePath, content)
+        return result.filePath
+      },
+    )
+  }
+
+  /**
+   * 导出 PDF：把导出的 HTML 放进隐藏窗口渲染后 printToPDF。
+   * 页面禁用 JS / node 集成，只做打印；打印完立即销毁窗口。
+   */
+  private registerExportPdf(): void {
+    registerHandler(
+      IPC_CHANNELS.FILE.EXPORT_PDF,
+      IPCErrorCode.FILE_SAVE_ERROR,
+      async (_, { html, defaultPath }: { html: string; defaultPath?: string }) => {
+        const win = this.windowManager.getMainWindow()
+        if (!win) return createErrorResponse(IPCErrorCode.UNKNOWN_ERROR, 'Window not initialized')
+        const result = await dialog.showSaveDialog(win, {
+          defaultPath: defaultPath || 'untitled.pdf',
+          filters: [{ name: 'PDF', extensions: ['pdf'] }],
+        })
+        if (result.canceled || !result.filePath) return null
+
+        const printWindow = new BrowserWindow({
+          show: false,
+          webPreferences: {
+            sandbox: true,
+            contextIsolation: true,
+            nodeIntegration: false,
+            javascript: false,
+            webSecurity: true,
+          },
+        })
+        try {
+          await printWindow.loadURL(`data:text/html;base64,${Buffer.from(html, 'utf8').toString('base64')}`)
+          const pdf = await printWindow.webContents.printToPDF({
+            printBackground: true,
+            pageSize: 'A4',
+            margins: { top: 0.5, bottom: 0.5, left: 0.5, right: 0.5 },
+          })
+          await fs.writeFile(result.filePath, pdf)
+          return result.filePath
+        } finally {
+          if (!printWindow.isDestroyed()) printWindow.destroy()
+        }
+      },
+    )
+  }
+
   private registerRead(): void {
     registerHandler(IPC_CHANNELS.FILE.READ, IPCErrorCode.FILE_READ_ERROR, async (_, filePath: string) => {
       if (!filePath || typeof filePath !== 'string') {
@@ -264,8 +340,16 @@ export class FileSystemService {
       IPCErrorCode.FILE_CREATE_ERROR,
       async (_, { dirPath, fileName, type }: { dirPath: string; fileName: string; type: string }) => {
         const newPath = path.join(dirPath, fileName)
+        // 目标已存在时必须拒绝：早先用 writeFile('') 直接覆盖同名文件，
+        // 新建一个同名条目等于把用户原文件清空。
+        try {
+          await fs.access(newPath)
+          return createErrorResponse(IPCErrorCode.FILE_CREATE_ERROR, `目标已存在: ${newPath}`)
+        } catch {
+          // 不存在，继续创建
+        }
         if (type === FILE_TYPES.DIRECTORY) {
-          await fs.mkdir(newPath, { recursive: true })
+          await fs.mkdir(newPath)
         } else {
           await fs.writeFile(newPath, '', 'utf-8')
         }
@@ -276,6 +360,8 @@ export class FileSystemService {
 
   private registerDelete(): void {
     registerHandler(IPC_CHANNELS.FILE.DELETE, IPCErrorCode.FILE_DELETE_ERROR, async (_, filePath: string) => {
+      // 自己删的路径（目录则含其子文件）的 unlink 不应再触发「外部删除」提示
+      this.fileWatcher.markDeleted(filePath)
       const stats = await fs.stat(filePath)
       if (stats.isDirectory()) await fs.rm(filePath, { recursive: true })
       else await fs.unlink(filePath)
@@ -290,6 +376,7 @@ export class FileSystemService {
       async (_, { oldPath, newName }: { oldPath: string; newName: string }) => {
         const dir = path.dirname(oldPath)
         const newPath = path.join(dir, newName)
+        this.fileWatcher.markDeleted(oldPath)
         await fs.rename(oldPath, newPath)
         return newPath
       },
@@ -309,6 +396,7 @@ export class FileSystemService {
         } catch {
           // File doesn't exist, safe to proceed
         }
+        this.fileWatcher.markDeleted(sourcePath)
         try {
           await fs.rename(sourcePath, targetPath)
         } catch {

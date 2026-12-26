@@ -15,6 +15,8 @@ export const IPC_CHANNELS = {
     SAVE: 'file:save',
     SAVE_AS: 'file:save-as',
     SAVE_BINARY: 'file:save-binary',
+    EXPORT_TEXT: 'file:export-text',
+    EXPORT_PDF: 'file:export-pdf',
     READ: 'file:read',
     READ_BINARY: 'file:read-binary',
     OPEN_FOLDER: 'file:open-folder',

@@ -6,19 +6,31 @@ export function useThemeService() {
   const preferences = usePreferencesStore()
   const systemThemeListener = ref<((event: MediaQueryListEvent) => void) | null>(null)
 
+  /**
+   * store setup 阶段（watch immediate）调用时，preferences.theme 还没被
+   * Pinia 暴露出来，读到的是 undefined；此时直接 setAttribute 会把
+   * data-theme 写成字符串 "undefined"，浅色变量整体失效。统一归一化。
+   */
+  function resolvedTheme(): string {
+    const current = preferences.theme
+    return typeof current === 'string' && current ? current : UI.THEMES.LIGHT
+  }
+
   function applyTheme(): void {
-    const effectiveTheme = preferences.theme === UI.THEMES.SYSTEM
+    const theme = resolvedTheme()
+    const effectiveTheme = theme === UI.THEMES.SYSTEM
       ? (window.matchMedia?.('prefers-color-scheme: dark').matches
           ? UI.THEMES.DARK
           : UI.THEMES.LIGHT)
-      : preferences.theme
+      : theme
 
     document.documentElement.setAttribute('data-theme', effectiveTheme)
     document.documentElement.classList.toggle('dark', effectiveTheme === UI.THEMES.DARK)
-    
-    // 通知 Electron 主进程更新窗口背景色
+
+    // 通知 Electron 主进程更新窗口背景色（自定义主题按浅色处理）
     if (window.electronAPI) {
-      window.electronAPI.setTheme(preferences.theme as 'light' | 'dark' | 'system')
+      const ipcTheme = theme === UI.THEMES.DARK || theme === UI.THEMES.SYSTEM ? theme : UI.THEMES.LIGHT
+      window.electronAPI.setTheme(ipcTheme)
     }
   }
 

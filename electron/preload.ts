@@ -43,6 +43,12 @@ const api: ElectronAPI = {
   saveBinaryFile: (filePath, content) =>
     createIpcHandler(IPC_CHANNELS.FILE.SAVE_BINARY, { filePath, content }),
 
+  exportText: (content, defaultPath, format) =>
+    createIpcHandler(IPC_CHANNELS.FILE.EXPORT_TEXT, { content, defaultPath, format }),
+
+  exportPdf: (html, defaultPath) =>
+    createIpcHandler(IPC_CHANNELS.FILE.EXPORT_PDF, { html, defaultPath }),
+
   readFile: (filePath) =>
     createIpcHandler(IPC_CHANNELS.FILE.READ, filePath),
 

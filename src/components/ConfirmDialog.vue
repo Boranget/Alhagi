@@ -37,6 +37,14 @@
               {{ state.cancelText }}
             </button>
             <button
+              v-if="state.extraText"
+              type="button"
+              class="btn extra"
+              @click="close('extra')"
+            >
+              {{ state.extraText }}
+            </button>
+            <button
               type="button"
               class="btn confirm"
               :class="{ danger: state.danger }"

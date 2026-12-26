@@ -204,17 +204,82 @@ export function useOutline(bus?: IEventBus) {
     }
   }
 
+  /** 树节点在平铺列表中的索引（树的先序展开顺序 == 原列表顺序）。 */
+  function flattenTree(nodes: HeadingTreeNode[], out: HeadingTreeNode[] = []): HeadingTreeNode[] {
+    for (const n of nodes) {
+      out.push(n)
+      if (n.children.length > 0) flattenTree(n.children, out)
+    }
+    return out
+  }
+
+  /**
+   * 大纲可能在编辑器就绪前用纯文本解析生成（没有 PM pos），
+   * 这时点击标题会退化成跳到文档开头。点击时若缺 pos，用就绪后的
+   * 编辑器重新取一次标题位置（索引与树节点一一对应）。
+   */
+  function resolveHeadingPos(node: HeadingTreeNode): number | null {
+    if (node.pos !== undefined) return node.pos
+    if (!gateway.isReady()) return null
+    const index = flattenTree(treeData.value).indexOf(node)
+    if (index < 0) return null
+    return gateway.getHeadings()[index]?.pos ?? null
+  }
+
+  /** 去掉 Markdown/标点差异，用于在源码文本里比对标题（PM 的 text 不含标记）。 */
+  function normalizeHeadingText(text: string): string {
+    return text.replace(/[^\p{L}\p{N}]/gu, '')
+  }
+
+  /**
+   * 源码模式的定位行号。
+   * EditorPool 的 line 字段由 textBetween 得到，和 Markdown 实际行号并不等价，
+   * 所以这里直接在当前 Markdown 文本里按「层级 + 归一化文本 + 出现次序」找行。
+   */
+  function resolveHeadingLine(node: HeadingTreeNode, flatIndex: number): number {
+    const content = activeTab.value?.content
+    if (!content) return node.line
+
+    const flat = flattenTree(treeData.value)
+    const target = normalizeHeadingText(node.label)
+    let occurrence = 0
+    for (let i = 0; i < flatIndex && i < flat.length; i++) {
+      const other = flat[i]
+      if (other.level === node.level && normalizeHeadingText(other.label) === target) occurrence++
+    }
+
+    const lines = content.split('\n')
+    let seen = 0
+    for (let i = 0; i < lines.length; i++) {
+      const trimmed = lines[i].trim()
+      const match = /^(#{1,6})\s+(.*)$/.exec(trimmed)
+      if (!match) continue
+      if (match[1].length !== node.level) continue
+      if (normalizeHeadingText(match[2]) !== target) continue
+      if (seen === occurrence) return i + 1
+      seen++
+    }
+    return node.line
+  }
+
   function handleHeadingClick(node: HeadingTreeNode) {
     const tab = activeTab.value
     if (!tab) return
 
+    const pos = resolveHeadingPos(node)
+    if (pos === null) return
+
     isManualClick.value = true
-    activePos.value = node.pos ?? null
+    activePos.value = pos
 
     const mode = tab.viewMode
 
     if (mode === EDITOR.VIEW_MODES.WYSIWYG || mode === EDITOR.VIEW_MODES.SPLIT) {
-      gateway.scrollToHeading(node.pos ?? 0)
+      gateway.scrollToHeading(pos)
+    } else if (mode === EDITOR.VIEW_MODES.SOURCE) {
+      // 源码模式没有 PM 位置，用标题在 Markdown 里的行号定位
+      const index = flattenTree(treeData.value).indexOf(node)
+      gateway.scrollToLine(resolveHeadingLine(node, index))
     }
 
     trackTimer(setTimeout(() => {
@@ -241,6 +306,14 @@ export function useOutline(bus?: IEventBus) {
       } else {
         buildDomPosCache()
       }
+
+      // 打开大纲时编辑器可能已停在文档中部：先按当前视口高亮一次，
+      // 否则要等用户滚动才有选中项。
+      if (activePos.value === null) {
+        trackTimer(setTimeout(() => {
+          updateActiveHeadingByViewport()
+        }, 0))
+      }
     } else {
       cleanupScrollListener()
       isOutlineInitialized.value = false
@@ -251,6 +324,7 @@ export function useOutline(bus?: IEventBus) {
   let unsubscribeTabSwitched: (() => void) | null = null
   let unsubscribeViewModeChanged: (() => void) | null = null
   let unsubscribeActiveEditorChanged: (() => void) | null = null
+  let unsubscribeSidebarViewChanged: (() => void) | null = null
 
   function setupEventListeners() {
     unsubscribeContentChanged = eventBus.on(AppEvents.CONTENT_CHANGED, () => {
@@ -273,6 +347,15 @@ export function useOutline(bus?: IEventBus) {
         ensureOutlineReady()
       }, EDITOR_SETTLE_DELAY_MS))
     })
+
+    // 大纲面板初始挂载时编辑器往往还没就绪（回退到无 pos 的纯文本解析）；
+    // 切到大纲页签时再刷新一次，拿到编辑器里的真实位置。
+    unsubscribeSidebarViewChanged = eventBus.on(AppEvents.SIDEBAR_VIEW_CHANGED, (view: string) => {
+      if (view !== 'outline') return
+      trackTimer(setTimeout(() => {
+        ensureOutlineReady()
+      }, 50))
+    })
   }
 
   function cleanupEventListeners() {
@@ -280,6 +363,7 @@ export function useOutline(bus?: IEventBus) {
     unsubscribeTabSwitched?.()
     unsubscribeViewModeChanged?.()
     unsubscribeActiveEditorChanged?.()
+    unsubscribeSidebarViewChanged?.()
     cleanupScrollListener()
   }
 

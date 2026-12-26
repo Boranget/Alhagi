@@ -79,9 +79,11 @@ export const FILE_TYPES = {
 } as const
 
 // ========== 行尾符常量 ==========
+// 键与偏好设置/UI 的取值保持一致（小写），否则 applyLineEnding 会把
+// 'crlf' 判成非法值并静默按原文写回，导致「默认行尾符」设置完全失效。
 export const LINE_ENDINGS = {
-  LF: '\n',
-  CRLF: '\r\n',
+  lf: '\n',
+  crlf: '\r\n',
 } as const
 
 export type LineEnding = keyof typeof LINE_ENDINGS

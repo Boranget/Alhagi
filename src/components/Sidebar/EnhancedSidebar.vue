@@ -11,7 +11,7 @@
           class="sidebar-tab"
           :class="{ active: activeSidebarTab === tab.id }"
           :title="tab.label"
-          @click="activeSidebarTab = tab.id"
+          @click="selectTab(tab.id)"
         >
           <Icon
             :name="tab.icon"
@@ -94,6 +94,11 @@ onUnmounted(() => {
     unsubscribeSidebarView = null
   }
 })
+
+function selectTab(id: typeof activeSidebarTab.value) {
+  activeSidebarTab.value = id
+  eventBus.emit(AppEvents.SIDEBAR_VIEW_CHANGED, id)
+}
 
 function startResize(e: MouseEvent) {
   e.preventDefault()

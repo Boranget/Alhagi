@@ -25,6 +25,8 @@ export interface IEditorView {
   /** 焦点模式 meta 派发（PM 插件 Decoration 开关），细节归适配器 */
   setEditorFocusMode(enabled: boolean): void
   scrollToHeading(pos: number): void
+  /** 源码模式按行号定位（大纲点击）。 */
+  scrollToLine?(line: number): void
   getHeadings(): EditorHeading[]
   getSelection(): EditorSelection | null
   getActiveEditor(): 'crepe' | 'codemirror' | null
@@ -32,6 +34,8 @@ export interface IEditorView {
   getCMSearchService(tabId?: string): SearchService | null
   undo(): void
   redo(): void
+  /** 把浏览器 DOM 选区同步回编辑器 state（打开会抢焦点的浮层前调用）。 */
+  syncSelectionFromDom?(tabId?: string): void
   focus(): void
   selectAll(): void
   insertText(text: string): void

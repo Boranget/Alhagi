@@ -16,7 +16,7 @@
           type="text"
           placeholder="输入命令名称或快捷键搜索..."
           class="command-palette-input"
-          @keydown.enter="executeSelected"
+          @keydown.enter.prevent="executeSelected"
           @keydown.down.prevent="selectNext"
           @keydown.up.prevent="selectPrevious"
         >
@@ -72,6 +72,7 @@ import { executeCommand, getCommand } from '@/commands'
 import { COMMANDS, CATEGORY_LABELS } from '@/commands/registry'
 import { formatKeybinding } from '@/commands/types'
 import { t } from '@/services/i18n'
+import { getEditorServiceGateway } from '@adapters/gateways/EditorServiceGateway'
 import type { CommandCategory } from '@/commands/types'
 
 const props = defineProps<{
@@ -203,6 +204,8 @@ function close() {
   searchQuery.value = ''
   selectedId.value = ''
   emit('close')
+  // Esc 取消后焦点会落回 body，用户接着打字会被丢弃，把焦点还给编辑器。
+  requestAnimationFrame(() => getEditorServiceGateway().focus())
 }
 
 // 过滤结果变化后，选中项必须仍落在可见列表内。

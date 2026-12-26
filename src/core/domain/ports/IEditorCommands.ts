@@ -12,6 +12,8 @@ export interface IEditorCommands {
   toggleStrikethrough(): void
   toggleInlineCode(): void
   toggleLink(): void
+  /** 给当前选区加链接；无选区时插入 URL 文本并加链接。 */
+  insertLink(url: string): void
   toggleHighlight(): void
 
   // 段落命令

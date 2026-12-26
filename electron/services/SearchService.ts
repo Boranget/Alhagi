@@ -19,8 +19,11 @@ interface SearchOptions {
   caseSensitive?: boolean
   wholeWord?: boolean
   useRegex?: boolean
+  includePatterns?: string[]
   excludePatterns?: string[]
 }
+
+const DEFAULT_INCLUDE_PATTERNS = ['*.md', '*.markdown', '*.txt']
 
 export class SearchService {
   registerHandlers(): void {
@@ -40,7 +43,9 @@ export class SearchService {
       const args = ['--json']
       if (!options?.caseSensitive) args.push('-i')
       if (options?.wholeWord) args.push('-w')
-      args.push('--glob', '*.md', '--glob', '*.markdown', '--glob', '*.txt')
+      const includePatterns = options?.includePatterns?.filter(Boolean) ?? []
+      ;(includePatterns.length > 0 ? includePatterns : DEFAULT_INCLUDE_PATTERNS)
+        .forEach((pattern) => args.push('--glob', pattern))
       const excludePatterns = options?.excludePatterns || ['node_modules', '.git', 'dist', '__pycache__']
       excludePatterns.forEach((pattern) => args.push('--glob', `!${pattern}`))
       const searchPattern = options?.useRegex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

@@ -43,6 +43,7 @@
     "pinia": "^2.1.7",
     "reflect-metadata": "^0.2.2",
     "remark-frontmatter": "^5.0.0",
+    "remark-highlight-mark": "^1.4.0",
     "vue": "^3.4.21"
   },
   "devDependencies": {

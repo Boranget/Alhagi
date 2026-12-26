@@ -62,8 +62,8 @@
               v-model="newItemDialog.name"
               type="text"
               placeholder="输入名称..."
-              @keydown.enter="confirmNewItem"
-              @keydown.escape="closeNewItemDialog"
+              @keydown.enter.prevent="confirmNewItem"
+              @keydown.escape.prevent="closeNewItemDialog"
             >
           </div>
           <div class="dialog-footer">
@@ -83,17 +83,6 @@
         </div>
       </div>
     </div>
-
-    <InputDialog
-      :visible="inputDialog.state.visible"
-      :title="inputDialog.state.title"
-      :default-value="inputDialog.state.defaultValue"
-      :placeholder="inputDialog.state.placeholder"
-      :confirm-text="inputDialog.state.confirmText"
-      :cancel-text="inputDialog.state.cancelText"
-      @confirm="inputDialog.confirm"
-      @cancel="inputDialog.cancel"
-    />
   </div>
 </template>
 
@@ -106,6 +95,7 @@ import { getMediator } from '@adapters/mediator'
 import { FileExplorerCommands, TabCommands } from '@adapters/mediator/commands'
 import FileTreeNode from './FileTreeNode.vue'
 import { extractTitleFromPath, getDirname } from '@/utils/helpers'
+import { FILE_TYPES } from '@electron-protocol/index'
 import { detectDescriptor } from '@/fileTypes'
 import type { FileTreeNodeType } from '@/types'
 import { t } from '@/services/i18n'
@@ -113,7 +103,6 @@ import { Icon } from '@/components/Icons'
 import { useConfirmDialog } from '@/composables/useConfirmDialog'
 import { useInputDialog } from '@/composables/useInputDialog'
 import ExplorerHeader from './ExplorerHeader.vue'
-import InputDialog from '@/components/common/InputDialog.vue'
 import { useTabActions } from '@/composables/useTabActions'
 import { useToast } from '@/composables/useToast'
 
@@ -318,6 +307,9 @@ async function handleMoveTo(node: FileTreeNodeType | null) {
       if (existingTab) {
         tabsStore.updateTab(existingTab.id, { filePath: moveResult.data })
       }
+      await fileStore.expandPath(moveResult.data)
+    } else {
+      toast.error('移动失败，目标文件夹里可能已有同名文件')
     }
   }
 }
@@ -337,6 +329,9 @@ async function handleCopyTo(node: FileTreeNodeType | null) {
     const copyResult = await window.electronAPI.copyFile(sourcePath, targetDir)
     if (copyResult.success && copyResult.data) {
       await mediator.send({ type: FileExplorerCommands.REFRESH_TREE })
+      await fileStore.expandPath(copyResult.data)
+    } else {
+      toast.error('复制失败，目标文件夹里可能已有同名文件')
     }
   }
 }
@@ -395,9 +390,25 @@ async function confirmNewItem() {
   const finalName = isFolder ? name : (name.endsWith('.md') ? name : name + '.md')
 
   if (isFolder) {
-    await mediator.send({ type: FileExplorerCommands.CREATE_DIRECTORY, payload: { dirPath: parentPath, dirName: name } })
+    const created = await mediator.send({ type: FileExplorerCommands.CREATE_DIRECTORY, payload: { dirPath: parentPath, dirName: name } }) as string | null
+    if (created) {
+      // 新建后目标文件夹可能是折叠的/父级未展开：展开并让新目录可见
+      await fileStore.expandPath(created)
+    } else {
+      // 保留对话框和已输入的名字，方便用户改个名字重试
+      toast.error('新建文件夹失败，可能已存在同名项')
+      return
+    }
   } else {
-    await mediator.send({ type: FileExplorerCommands.CREATE_FILE, payload: { dirPath: parentPath, fileName: finalName } })
+    const created = await mediator.send({ type: FileExplorerCommands.CREATE_FILE, payload: { dirPath: parentPath, fileName: finalName } }) as string | null
+    if (created) {
+      await fileStore.expandPath(created)
+      // 新建的文件通常就是要编辑它：直接打开
+      await handleSelect({ name: finalName, path: created, type: FILE_TYPES.FILE, expanded: false } as FileTreeNodeType)
+    } else {
+      toast.error('新建文件失败，可能已存在同名文件')
+      return
+    }
   }
 
   closeNewItemDialog()
@@ -418,8 +429,13 @@ async function handleRename(node: FileTreeNodeType | null) {
     title: t('common.rename'),
     defaultValue: node.name,
   })
-  if (newName && newName !== node.name) {
-    await mediator.send({ type: FileExplorerCommands.RENAME_FILE, payload: { oldPath: node.path, newName } })
+  if (!newName || newName === node.name) return
+
+  const renamedPath = await mediator.send({ type: FileExplorerCommands.RENAME_FILE, payload: { oldPath: node.path, newName } }) as string | null
+  if (renamedPath) {
+    await fileStore.expandPath(renamedPath)
+  } else {
+    toast.error('重命名失败，可能已存在同名项')
   }
 }
 

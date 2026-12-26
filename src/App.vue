@@ -69,6 +69,7 @@ import { useToast } from '@/composables/useToast'
 import { useInputDialog } from '@/composables/useInputDialog'
 import { useSelectDialog } from '@/composables/useSelectDialog'
 import { eventBus, AppEvents } from '@/events/eventBus'
+import { getEditorServiceGateway } from '@adapters/gateways/EditorServiceGateway'
 import TabBar from '@/components/Tabs/TabBar.vue'
 import EnhancedSidebar from '@/components/Sidebar/EnhancedSidebar.vue'
 import StatusBar from '@/components/StatusBar/StatusBar.vue'
@@ -95,6 +96,18 @@ const inputDialog = useInputDialog()
 const selectDialog = useSelectDialog()
 
 const showCommandPalette = ref(false)
+
+// 打开命令面板会夺走编辑器焦点。Crepe 偶发「DOM 选区已移动但 PM state
+// 仍是旧位置」，关闭面板后 PM 按旧 state 恢复光标会跳回文档开头；
+// 打开前先把 DOM 选区同步进 state。
+watch(showCommandPalette, (open) => {
+  if (!open) return
+  try {
+    getEditorServiceGateway().syncSelectionFromDom?.()
+  } catch {
+    // 编辑器未初始化（欢迎页）时忽略
+  }
+})
 const showShortcuts = ref(false)
 const toastRef = ref<InstanceType<typeof import('@/components/Toast/Toast.vue').default> | null>(null)
 

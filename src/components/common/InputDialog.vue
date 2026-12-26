@@ -15,8 +15,8 @@
           type="text"
           class="dialog-input"
           :placeholder="placeholder"
-          @keydown.enter="confirm"
-          @keydown.escape="cancel"
+          @keydown.enter.prevent="confirm"
+          @keydown.escape.prevent="cancel"
         >
       </div>
       <div class="dialog-footer">

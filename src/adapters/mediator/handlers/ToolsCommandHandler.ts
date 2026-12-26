@@ -1,7 +1,6 @@
 import { eventBus, AppEvents } from '@/events/eventBus'
 import { useExport } from '@/composables/useExport'
 import { useTabsStore } from '@/stores/tabs'
-import { toast } from '@/composables/useToast'
 import { getEditorServiceGateway } from '@adapters/gateways/EditorServiceGateway'
 
 export class ToolsCommandHandler {
@@ -14,18 +13,21 @@ export class ToolsCommandHandler {
       case 'tools:export': {
         const { exportFile } = useExport()
         const tab = useTabsStore().activeTab
-        if (tab) exportFile(getEditorServiceGateway().getMarkdown(tab.id), tab.title, 'md')
+        if (tab) await exportFile(getEditorServiceGateway().getMarkdown(tab.id), tab.title, 'md')
         return
       }
       case 'tools:exportHTML': {
         const { exportFile } = useExport()
         const tab = useTabsStore().activeTab
-        if (tab) exportFile(getEditorServiceGateway().getMarkdown(tab.id), tab.title, 'html')
+        if (tab) await exportFile(getEditorServiceGateway().getMarkdown(tab.id), tab.title, 'html')
         return
       }
-      case 'tools:exportPDF':
-        toast.warning('PDF 导出暂未支持')
+      case 'tools:exportPDF': {
+        const { exportPdf, getFullHtml } = useExport()
+        const tab = useTabsStore().activeTab
+        if (tab) await exportPdf(getFullHtml(tab.title), tab.title)
         return
+      }
       case 'tools:captureScreen':
         eventBus.emit(AppEvents.CAPTURE_SCREEN)
         return

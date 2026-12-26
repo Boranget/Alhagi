@@ -85,7 +85,8 @@ export function useCmDocumentView(options: CmDocumentViewOptions = {}) {
       search(),
       codeMirrorSearchHighlight(),
       keymap.of([
-        ...defaultKeymap,
+        // 见 setup.ts：Mod-/ 让给应用层的「切换源码/WYSIWYG」快捷键。
+        ...defaultKeymap.filter(binding => binding.key !== 'Mod-/'),
         ...historyKeymap,
       ]),
       themeCompartment.of(getThemeExtension()),

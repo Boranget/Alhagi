@@ -104,9 +104,12 @@ const basicSetup: Extension = [
   highlightActiveLine(),
   search(),
   codeMirrorSearchHighlight(),
+  // Mod-/ 在 CodeMirror 默认绑定为 toggleComment：它先 preventDefault，
+  // 应用层 Ctrl+/（切换源码 / WYSIWYG）就永远收不到事件，用户一旦切进
+  // 源码模式就再也切不回来。这里让出该键给应用快捷键。
   keymap.of([
     ...closeBracketsKeymap,
-    ...defaultKeymap,
+    ...defaultKeymap.filter(binding => binding.key !== 'Mod-/'),
     ...historyKeymap,
     ...completionKeymap,
   ]),

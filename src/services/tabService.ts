@@ -111,7 +111,20 @@ export class TabService {
       // 而 Crepe 的序列化会把 `-` 归一成 `*`、在列表项之间插空行、转义下划线，
       // flush 出来的文本与磁盘原文必然不同；先 flush 再判断就永远判成「有改动」，
       // 用户习惯性按 Ctrl+S 会把这些纯格式噪声写进本来干净的文件。
-      if (!tab.isDirty) return true
+      //
+      // 但「store 里还不脏」不等于「编辑器里没有新输入」：Crepe 的 listener
+      // 有 200ms 合并窗口，敲完字立刻 Ctrl+S 时 store 尚未更新（isDirty=false），
+      // 直接返回会吞掉这次保存，且随后 tab 变脏。这里先用 doc 引用判断
+      // 编辑器是否真的有待提交内容，再决定是否 flush。
+      if (!tab.isDirty) {
+        let pending = false
+        try {
+          pending = getEditorServiceGateway().hasPendingChanges(tabId)
+        } catch {
+          // 编辑器服务未初始化（单元测试/无编辑器场景）：按原逻辑处理
+        }
+        if (!pending) return true
+      }
 
       const lineEnding = this.preferencesStore.lineEnding as LineEnding
       const content = this.readAuthoritativeContent(tabId)

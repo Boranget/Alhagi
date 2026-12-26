@@ -28,6 +28,8 @@ export class FileWatcher {
   private watched = new Map<string, number>()
   /** path → 最近一次自己保存的时间戳 */
   private recentlySaves = new Map<string, number>()
+  /** 应用自己删除/改名/移动的路径 → 时间戳（统一正斜杠） */
+  private recentlyDeletes = new Map<string, number>()
 
   constructor(private windowManager: WindowManager) {}
 
@@ -39,6 +41,42 @@ export class FileWatcher {
   markSaved(filePath: string): void {
     this.pruneRecentlySaves()
     this.recentlySaves.set(filePath, Date.now())
+  }
+
+  /**
+   * 标记一个路径刚被应用自己删除/改名/移动（目录也适用），
+   * 接下来 SAVE_DEBOUNCE_MS 内的 unlink 事件不再当成「外部删除」弹提示。
+   */
+  markDeleted(targetPath: string): void {
+    this.pruneRecentlyDeletes()
+    this.recentlyDeletes.set(this.normalizePath(targetPath), Date.now())
+  }
+
+  private normalizePath(p: string): string {
+    return p.replace(/\\/g, '/')
+  }
+
+  private pruneRecentlyDeletes(): void {
+    const now = Date.now()
+    for (const [p, ts] of this.recentlyDeletes) {
+      if (now - ts > SAVE_DEBOUNCE_MS) this.recentlyDeletes.delete(p)
+    }
+  }
+
+  private isRecentlyDeleted(filePath: string): boolean {
+    if (this.recentlyDeletes.size === 0) return false
+    const now = Date.now()
+    const target = this.normalizePath(filePath)
+    let matched = false
+    for (const [deleted, ts] of this.recentlyDeletes) {
+      if (now - ts > SAVE_DEBOUNCE_MS) {
+        this.recentlyDeletes.delete(deleted)
+        continue
+      }
+      // 删除目录时 chokidar 会对每个子文件发 unlink，需要按前缀匹配
+      if (target === deleted || target.startsWith(deleted + '/')) matched = true
+    }
+    return matched
   }
 
   /**
@@ -87,6 +125,7 @@ export class FileWatcher {
     this.chokidar = null
     this.watched.clear()
     this.recentlySaves.clear()
+    this.recentlyDeletes.clear()
   }
 
   private ensureWatcher(): FSWatcher {
@@ -124,6 +163,8 @@ export class FileWatcher {
 
   private handleUnlink(filePath: string): void {
     if (this.isRecentlySaved(filePath)) return
+    // 应用自己删的（含重命名/移动后的旧路径）：不再重复提示「外部删除」
+    if (this.isRecentlyDeleted(filePath)) return
 
     // 文件已被外部删除，自己之前的保存时间戳无意义；立即清理
     this.recentlySaves.delete(filePath)

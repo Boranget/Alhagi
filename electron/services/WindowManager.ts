@@ -182,7 +182,9 @@ export class WindowManager {
         preload: path.join(__dirname, 'preload.mjs'),
         contextIsolation: true,
         nodeIntegration: false,
-        webSecurity: false,
+        // 生产环境 renderer 与本地图片同为 file://，保留同源策略也能正常显示；
+        // 只有开发服务器（http://localhost）加载 file:// 图片会被拦截，开发期才放开。
+        webSecurity: !this.viteDevServerUrl,
       },
       show: false,
       backgroundColor,

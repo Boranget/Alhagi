@@ -1,6 +1,8 @@
 import { useTabsStore } from '@/stores/tabs'
 import { getEditorServiceGateway } from '@adapters/gateways/EditorServiceGateway'
 import { useSelectDialog } from '@/composables/useSelectDialog'
+import { toast } from '@/composables/useToast'
+import { electronService } from '@/services/electron/ElectronService'
 import { xssSanitizer } from '@/services/xssSanitizer'
 
 export function useExport() {
@@ -40,7 +42,11 @@ ${content}
 </html>`
   }
 
-  function exportFile(content: string, title: string, format: 'md' | 'html' | 'txt') {
+  function baseNameOf(title: string): string {
+    return title.replace(/\.md$/i, '')
+  }
+
+  async function exportFile(content: string, title: string, format: 'md' | 'html' | 'txt') {
     let exportContent = content
     let mimeType = 'text/markdown'
     let extension = '.md'
@@ -55,16 +61,41 @@ ${content}
       extension = '.txt'
     }
 
+    const baseName = baseNameOf(title)
+
+    // Electron 里用主进程的保存对话框直接落盘：<a download> 会被 Electron
+    // 当成浏览器下载，另弹一个系统对话框，且导出失败时用户毫无反馈。
+    if (electronService.isAvailable()) {
+      const resp = await electronService.exportText(exportContent, `${baseName}${extension}`, format)
+      if (!resp.success) {
+        toast.error('导出失败')
+        return
+      }
+      if (resp.data) toast.success(`已导出：${resp.data}`)
+      return
+    }
+
+    // 浏览器环境回退：Blob 下载
     const blob = new Blob([exportContent], { type: mimeType })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
-
-    const baseName = title.replace(/\.md$/, '')
     a.href = url
     a.download = `${baseName}${extension}`
     a.click()
-
     URL.revokeObjectURL(url)
+  }
+
+  async function exportPdf(html: string, title: string) {
+    if (!electronService.isAvailable()) {
+      toast.error('当前环境不支持 PDF 导出')
+      return
+    }
+    const resp = await electronService.exportPdf(html, `${baseNameOf(title)}.pdf`)
+    if (!resp.success) {
+      toast.error('PDF 导出失败')
+      return
+    }
+    if (resp.data) toast.success(`已导出：${resp.data}`)
   }
 
   async function showExportDialog() {
@@ -83,13 +114,14 @@ ${content}
     })
 
     if (selectedValue) {
-      exportFile(activeTab.content, activeTab.title, selectedValue as 'md' | 'html' | 'txt')
+      void exportFile(activeTab.content, activeTab.title, selectedValue as 'md' | 'html' | 'txt')
     }
   }
 
   return {
     showExportDialog,
     exportFile,
+    exportPdf,
     getFullHtml
   }
 }

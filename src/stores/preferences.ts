@@ -368,6 +368,10 @@ export const usePreferencesStore = defineStore('preferences', () => {
       }
     } catch { /* 加载失败用默认值 */ }
 
+    // 加载到的主题与默认值相同（都是 light）时 ref 赋值不会触发 watch，
+    // 启动阶段必须显式应用一次，否则 data-theme 会停在 setup 期的兜底值。
+    applyTheme()
+
     if (window.electronAPI?.onPreferencesChanged) {
       window.electronAPI.onPreferencesChanged((patch) => {
         applyPatch(patch as Partial<Preferences>)

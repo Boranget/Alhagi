@@ -26,6 +26,10 @@ export interface ElectronAPI {
   saveFile: (filePath: string, content: string, lineEnding?: LineEnding) => Promise<IPCResponse<boolean>>
   saveAsFile: (content: string, defaultPath?: string, lineEnding?: LineEnding) => Promise<IPCResponse<string | null>>
   saveBinaryFile: (filePath: string, content: string) => Promise<IPCResponse<boolean>>
+  /** 导出文本（HTML/TXT/Markdown）：主进程弹保存对话框并直接落盘，返回最终路径 */
+  exportText: (content: string, defaultPath: string, format: 'html' | 'txt' | 'md') => Promise<IPCResponse<string | null>>
+  /** 导出 PDF：主进程用隐藏窗口把 HTML 渲染成 PDF 后落盘，返回最终路径 */
+  exportPdf: (html: string, defaultPath: string) => Promise<IPCResponse<string | null>>
   readFile: (filePath: string) => Promise<IPCResponse<string>>
   readBinaryFile: (filePath: string) => Promise<IPCResponse<string>>
   openFolder: () => Promise<IPCResponse<{ path: string; tree: FileTreeNode[] } | null>>

@@ -210,6 +210,7 @@ import { ref, watch, nextTick, computed, onMounted, onUnmounted } from 'vue'
 import { t } from '@/services/i18n'
 import { useWorkspaceSearch } from '@/composables/useWorkspaceSearch'
 import { eventBus, AppEvents } from '@adapters/composables/useEventBus'
+import { getEditorServiceGateway } from '@adapters/gateways/EditorServiceGateway'
 
 const {
   searchQuery,
@@ -244,12 +245,23 @@ function handleShowSearch(payload?: { showReplace?: boolean }) {
 
 let unsubscribe: (() => void) | null = null
 
+// 焦点可能在搜索框、替换框或按钮上；Esc 应总能把整个搜索条关掉
+// （以前只在搜索输入框上监听，点过按钮后按 Esc 没反应）。
+function handleGlobalEscape(e: KeyboardEvent) {
+  if (e.key !== 'Escape' || e.isComposing || !isVisible.value) return
+  e.preventDefault()
+  e.stopPropagation()
+  handleClose()
+}
+
 onMounted(() => {
   unsubscribe = eventBus.on(AppEvents.SHOW_SEARCH, handleShowSearch)
+  window.addEventListener('keydown', handleGlobalEscape, true)
 })
 
 onUnmounted(() => {
   unsubscribe?.()
+  window.removeEventListener('keydown', handleGlobalEscape, true)
 })
 
 const searchErrorMsg = computed(() => {
@@ -317,6 +329,9 @@ const handleEnter = (event: KeyboardEvent) => {
 const handleClose = () => {
   hide()
   showReplace.value = false
+  // 搜索框是浮层，关闭后焦点落回 body：用户按 Esc 关掉搜索再继续打字，
+  // 按键会被直接丢弃。这里把焦点还给编辑器。
+  requestAnimationFrame(() => getEditorServiceGateway().focus())
 }
 
 function showFloating() {

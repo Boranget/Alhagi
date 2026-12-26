@@ -8,6 +8,8 @@
 import { EditorPool } from './EditorPool'
 import { MilkdownCommands } from './MilkdownCommands'
 import { insert } from '@milkdown/kit/utils'
+import { editorViewCtx } from '@milkdown/kit/core'
+import { TextSelection } from '@milkdown/kit/prose/state'
 import type { ViewMode } from '@shared/types'
 import type { HeadingItem } from '@/utils/headings'
 import { ImageInsertService } from '@/services/image/ImageInsertService'
@@ -105,6 +107,14 @@ export class MilkdownAdapter implements IEditorProvider {
   // 内容操作
   // ============================================================
 
+  hasPendingChanges(tabId?: string): boolean {
+    return this.pool.hasPendingChanges(tabId)
+  }
+
+  syncSelectionFromDom(tabId?: string): void {
+    this.pool.syncSelectionFromDom(tabId)
+  }
+
   getMarkdown(tabId?: string): string {
     return this.pool.getMarkdown(tabId)
   }
@@ -167,6 +177,10 @@ export class MilkdownAdapter implements IEditorProvider {
 
   scrollToHeading(pos: number): void {
     this.pool.scrollToHeading(pos)
+  }
+
+  scrollToLine(line: number): void {
+    this.pool.scrollToLine(line)
   }
 
   // ============================================================
@@ -268,7 +282,55 @@ export class MilkdownAdapter implements IEditorProvider {
 
     try {
       const imageMarkdown = `![${altText || 'image'}](${imageUrl})`
-      instance.crepe.editor.action(insert(imageMarkdown, true))
+      instance.crepe.editor.action((ctx) => {
+        const view = ctx.get(editorViewCtx)
+        const { state: before } = view
+        const $from = before.selection.$from
+        const imageBlockType = before.schema.nodes['image-block']
+
+        // 标题里不能塞块级图片：inline insert 会把标题拆成「空标题 + 图片 +
+        // 原标题」（实测在标题开头插入时发生）。改为插到标题之后。
+        if (imageBlockType && $from.depth > 0 && $from.parent.type.name === 'heading') {
+          const imageNode = imageBlockType.create({
+            src: imageUrl,
+            caption: altText || '',
+            ratio: 1,
+          })
+          const insertPos = $from.after($from.depth)
+          const tr = before.tr.insert(insertPos, imageNode)
+          const after = insertPos + imageNode.nodeSize
+          if (tr.doc.resolve(after).nodeAfter) {
+            tr.setSelection(TextSelection.near(tr.doc.resolve(after + 1), 1))
+          } else {
+            tr.insert(after, before.schema.nodes.paragraph.create())
+            tr.setSelection(TextSelection.create(tr.doc, after + 1))
+          }
+          view.dispatch(tr.scrollIntoView())
+          view.focus()
+          return
+        }
+
+        insert(imageMarkdown, true)(ctx)
+        // Milkdown 插入图片块后会把选区停在图片的 NodeSelection 上：用户
+        // 接着打字（写说明、继续正文）会直接把刚插入的图片替换掉，而且
+        // 多张图片连续插入时第二张会插不进去（对 NodeSelection 做 inline
+        // insert 是 no-op）。统一把光标挪到图片块之后。
+        const { state } = view
+        const node = (state.selection as unknown as { node?: { type: { name: string } } }).node
+        if (node?.type.name === 'image-block' || node?.type.name === 'image') {
+          const imageEnd = state.selection.to
+          if (state.doc.resolve(imageEnd).nodeAfter) {
+            const selection = TextSelection.near(state.doc.resolve(imageEnd + 1), 1)
+            view.dispatch(state.tr.setSelection(selection))
+          } else {
+            // 图片是文档最后一个节点：先补一个空段落，否则图片后面没有
+            // 可以落光标的位置，用户打完字又会覆盖图片。
+            const tr = state.tr.insert(imageEnd, state.schema.nodes.paragraph.create())
+            tr.setSelection(TextSelection.create(tr.doc, imageEnd + 1))
+            view.dispatch(tr)
+          }
+        }
+      })
     } catch (error) {
       console.error('[MilkdownAdapter] Failed to insert image:', error)
     }
