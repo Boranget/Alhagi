@@ -1,10 +1,9 @@
-import { ref, shallowReactive, onMounted, onUnmounted } from 'vue'
+import { shallowReactive, onMounted, onUnmounted } from 'vue'
 import type { DetachedTabData } from '@electron-protocol/index'
 import type {
   TabState,
   DragDropState,
   DropTargetType,
-  WindowInfo,
   DraggedTabIdentifier as DraggedTabIdentifierType
 } from '@/types'
 import { useTabsStore } from '@/stores/tabs'
@@ -17,7 +16,6 @@ const DRAG_LEAVE_DEBOUNCE_MS = 100
 
 export type { DropTargetType }
 export type { DragDropState }
-export type { WindowInfo }
 
 export class DraggedTabIdentifier implements DraggedTabIdentifierType {
   constructor(
@@ -50,10 +48,15 @@ export function useTabDragDrop() {
     insertIndex: -1
   })
 
-  const windowList = ref<WindowInfo[]>([])
   let currentWindowId: number | null = null
   let hasDroppedOnTab = false
   let dragLeaveTimer: ReturnType<typeof setTimeout> | null = null
+  // 跨窗口预览：与 dragend 使用同一个主进程落点接口，避免"提示要合并、
+  // 松手却落到别处"。高频 dragover 用 120ms 节流。
+  let lastDragOverOutside = false
+  let lastClientX = 0
+  let probeInFlight = false
+  let lastProbeAt = 0
 
   function isMouseOutsideWindow(event: DragEvent): boolean {
     return (
@@ -62,34 +65,6 @@ export function useTabDragDrop() {
       event.clientY < 0 ||
       event.clientY > window.innerHeight
     )
-  }
-
-  function findWindowAtPoint(
-    winList: WindowInfo[],
-    screenX: number,
-    screenY: number
-  ): WindowInfo | null {
-    let closest: WindowInfo | null = null
-    let closestDist = Infinity
-
-    for (const w of winList) {
-      const { x, y, width, height } = w.bounds
-
-      if (screenX >= x && screenX <= x + width &&
-          screenY >= y && screenY <= y + height) {
-        return w
-      }
-
-      const cx = x + width / 2
-      const cy = y + height / 2
-      const dist = Math.sqrt((screenX - cx) ** 2 + (screenY - cy) ** 2)
-      if (dist < closestDist) {
-        closestDist = dist
-        closest = w
-      }
-    }
-
-    return closest
   }
 
   async function createNewWindow(tabData: DetachedTabData): Promise<number | null> {
@@ -184,11 +159,6 @@ export function useTabDragDrop() {
     if (tab) {
       applyDragImage(event, tab)
     }
-
-    // 窗口列表只服务于跨窗口合并探测，异步刷新即可，不阻塞拖拽启动
-    refreshWindowList().catch(() => {
-      // Silent fail - 窗口列表获取失败不阻塞拖拽
-    })
   }
 
   function handleDragEnter(_event: DragEvent, _tabId: string): void {
@@ -202,18 +172,20 @@ export function useTabDragDrop() {
   function handleDragOver(event: DragEvent, tabId: string): void {
     if (!dragState.sourceTabId) return
 
-    const edgeResult = checkWindowEdge(event)
-    if (edgeResult.targetWindowId) {
-      updateTarget({
-        targetType: 'windowEdge',
-        targetWindowId: edgeResult.targetWindowId,
-        windowEdgeDirection: edgeResult.direction
-      })
+    lastClientX = event.clientX
+    const outside = isMouseOutsideWindow(event)
+    lastDragOverOutside = outside
+
+    if (outside) {
+      // 提示由主进程落点接口决定（含"合并到窗口"与"创建新窗口"），
+      // 这里先保留上一次结果，避免提示闪烁。
+      probeDropTarget()
       return
     }
-    if (isMouseOutsideWindow(event)) {
-      updateTarget({ targetType: 'outsideWindow' })
-      return
+
+    // 回到本窗口后清掉跨窗口提示；随后继续做标签插入位置判定。
+    if (dragState.targetType === 'windowEdge' || dragState.targetType === 'outsideWindow') {
+      updateTarget({ targetType: 'none' })
     }
     if (tabId === dragState.sourceTabId) {
       updateTarget({ targetType: 'none' })
@@ -244,32 +216,38 @@ export function useTabDragDrop() {
     dragState.insertIndex = partial.insertIndex ?? -1
   }
 
-  function checkWindowEdge(event: DragEvent): {
-    targetWindowId: number | null,
-    direction: 'left' | 'right' | null
-  } {
-    const EDGE_THRESHOLD = 50
-    const otherWindows = windowList.value.filter(w => w.id !== currentWindowId)
-    if (otherWindows.length > 0) {
-      const screenX = (window.screenLeft ?? window.screenX ?? 0) + event.clientX
-      const screenY = (window.screenTop ?? window.screenY ?? 0) + event.clientY
-      const targetWindow = findWindowAtPoint(otherWindows, screenX, screenY)
+  function probeDropTarget(): void {
+    const now = Date.now()
+    if (probeInFlight || now - lastProbeAt < 120) return
+    probeInFlight = true
+    lastProbeAt = now
 
-      if (targetWindow) {
-        const isNearEdge =
-          event.clientX < EDGE_THRESHOLD ||
-          event.clientX > window.innerWidth - EDGE_THRESHOLD ||
-          event.clientY < EDGE_THRESHOLD ||
-          event.clientY > window.innerHeight - EDGE_THRESHOLD ||
-          isMouseOutsideWindow(event)
+    electronService.getWindowAtCursor().then(resp => {
+      probeInFlight = false
+      if (!dragState.sourceTabId || !lastDragOverOutside || !resp.success) return
 
-        if (isNearEdge) {
-          const edgeDir = event.clientX < window.innerWidth / 2 ? 'left' : 'right'
-          return { targetWindowId: targetWindow.id, direction: edgeDir }
-        }
+      const target = resp.data
+      if (!target) {
+        updateTarget({ targetType: 'outsideWindow' })
+        return
       }
-    }
-    return { targetWindowId: null, direction: null }
+      if (target.isSelf) {
+        updateTarget({ targetType: 'none' })
+        return
+      }
+      if (!target.mergeable) {
+        // 设置窗等不可接收 tab：不要误显示"释放以合并"。
+        updateTarget({ targetType: 'none' })
+        return
+      }
+      updateTarget({
+        targetType: 'windowEdge',
+        targetWindowId: target.id,
+        windowEdgeDirection: lastClientX < window.innerWidth / 2 ? 'left' : 'right'
+      })
+    }).catch(() => {
+      probeInFlight = false
+    })
   }
 
   function handleDragLeave(_event: DragEvent): void {
@@ -419,17 +397,6 @@ export function useTabDragDrop() {
     }
   }
 
-  async function refreshWindowList(): Promise<void> {
-    try {
-      const listResp = await electronService.listWindows()
-      if (listResp.success && listResp.data) {
-        windowList.value = listResp.data
-      }
-    } catch (e) {
-      // Silent fail - window listing errors
-    }
-  }
-
   async function initWindowId(): Promise<void> {
     try {
       const idResp = await electronService.getWindowId()
@@ -450,7 +417,6 @@ export function useTabDragDrop() {
   onMounted(() => {
     // windowId 在窗口生命周期内不变，挂载时取一次即可，无需每次 dragstart 取
     initWindowId()
-    refreshWindowList()
   })
 
   onUnmounted(() => {
@@ -461,7 +427,6 @@ export function useTabDragDrop() {
 
   return {
     dragState,
-    windowList,
 
     handleDragStart,
     handleDragEnter,
@@ -470,9 +435,7 @@ export function useTabDragDrop() {
     handleDrop,
     handleDragEnd,
 
-    isMouseOutsideWindow,
     resetDragState,
-    refreshWindowList,
     serializeTabForIPC
   }
 }

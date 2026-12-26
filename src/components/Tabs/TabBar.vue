@@ -158,7 +158,7 @@
     
     <Teleport to="body">
       <div
-        v-if="dragState.targetType === 'windowEdge' && windowList.length > 1"
+        v-if="dragState.targetType === 'windowEdge'"
         class="window-edge-indicator"
         :class="dragState.windowEdgeDirection"
       >
@@ -216,7 +216,6 @@ const { confirmCloseTab } = useTabCloseGuard()
 
 const {
   dragState,
-  windowList,
   handleDragStart,
   handleDragEnter,
   handleDragOver,

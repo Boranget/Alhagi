@@ -14,6 +14,7 @@ import {
   type WindowMode,
 } from '../../electron-protocol'
 import { registerHandler } from '../ipc-handler'
+import { pickWindowDropTarget } from '../../electron-protocol/windowHitTest'
 import type { WindowManager } from './WindowManager'
 import type { ThemeService } from './ThemeService'
 
@@ -195,22 +196,18 @@ export class WindowIpcHandlers {
 
         const point = screen.getCursorScreenPoint()
         const tracked = this.windowManager.getAllWindows()
-        const candidates: BrowserWindow[] = []
-        for (const win of BrowserWindow.getAllWindows()) {
-          if (!win.isVisible() || win.isMinimized()) continue
-          const b = win.getBounds()
-          if (point.x >= b.x && point.x <= b.x + b.width && point.y >= b.y && point.y <= b.y + b.height) {
-            candidates.push(win)
+        const windows = BrowserWindow.getAllWindows().map(w => {
+          const b = w.getBounds()
+          return {
+            id: w.id,
+            bounds: { x: b.x, y: b.y, width: b.width, height: b.height },
+            visible: w.isVisible(),
+            minimized: w.isMinimized(),
           }
-        }
-
-        // 边界重叠时优先可合并的其他文档窗口，其次本窗口，最后是设置窗等不可接收 tab 的窗口。
-        const otherMergeable = candidates.find(w => w !== sender && tracked.has(w.id))
-        if (otherMergeable) return createSuccessResponse({ id: otherMergeable.id, isSelf: false, mergeable: true })
-        if (candidates.includes(sender)) return createSuccessResponse({ id: sender.id, isSelf: true, mergeable: false })
-        const other = candidates.find(w => w !== sender)
-        if (other) return createSuccessResponse({ id: other.id, isSelf: false, mergeable: false })
-        return createSuccessResponse(null)
+        })
+        return createSuccessResponse(
+          pickWindowDropTarget(point, sender.id, windows, new Set(tracked.keys()))
+        )
       },
     )
   }

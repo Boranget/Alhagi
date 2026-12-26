@@ -27,6 +27,7 @@ import type { ImageInsertContext } from '@core/domain/ports/services/image/IImag
 import { useFileSystemGateway } from '@adapters/gateways/FileSystemGateway'
 import { join, isAbsolute, normalizePath } from '@/services/image/strategies/pathUtils'
 import { isLargeDocumentContent } from '@/utils/largeDocument'
+import { computeSyncedScrollTop } from '@/utils/splitScrollSync'
 
 import { createCodeMirrorView, updateEditorTheme, ExternalChange, EditorView, type ThemeType } from '@/components/Editor/codemirror/setup'
 import type { EditorView as ProseMirrorEditorView } from '@milkdown/kit/prose/view'
@@ -1136,14 +1137,17 @@ export class EditorPool {
 
   private syncSplitScroll(instance: TabEditorInstance, from: HTMLElement, to: HTMLElement): void {
     if (instance.viewMode !== 'split' || instance.splitScrollLock !== null) return
-    const fromMax = from.scrollHeight - from.clientHeight
-    const toMax = to.scrollHeight - to.clientHeight
-    if (fromMax <= 0 || toMax <= 0) return
+    const syncedTop = computeSyncedScrollTop(
+      from.scrollTop,
+      from.scrollHeight - from.clientHeight,
+      to.scrollHeight - to.clientHeight
+    )
+    if (syncedTop === null) return
 
     instance.splitScrollLock = window.setTimeout(() => {
       instance.splitScrollLock = null
     }, 120)
-    to.scrollTop = (from.scrollTop / fromMax) * toMax
+    to.scrollTop = syncedTop
   }
 
   private applyContentToCrepe(instance: TabEditorInstance, content: string): void {

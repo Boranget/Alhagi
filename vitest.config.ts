@@ -20,7 +20,7 @@ export default defineConfig({
     // happy-dom 每文件创建耗时占全量测试 ~80%（44 文件 ≈ 77s 环境时间）。
     // vmThreads：每个 worker 复用同一个 happy-dom 实例，保留按文件隔离。
     pool: 'vmThreads',
-    include: ['src/**/*.{test,spec}.{ts,tsx}'],
+    include: ['src/**/*.{test,spec}.{ts,tsx}', 'electron-protocol/**/*.{test,spec}.ts'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
