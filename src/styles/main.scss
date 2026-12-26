@@ -204,6 +204,16 @@ textarea {
   line-height: var(--alhagi-source-line-height);
 }
 
+/* 长代码块内部滚动：避免一屏几十行的代码块把整篇文档撑得过长，
+   也让搜索激活行能通过内部滚动进入视口。 */
+.crepe .milkdown-code-block .cm-editor {
+  max-height: min(60vh, 560px);
+}
+
+.crepe .milkdown-code-block .cm-scroller {
+  overflow-y: auto;
+}
+
 /* CodeMirror 样式 - 参考官方 playground */
 .crepe .cm-editor {
   height: 100%;

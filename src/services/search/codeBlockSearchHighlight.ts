@@ -36,12 +36,14 @@ function buildSearchDecorations(view: CmEditorView, matches: BlockSearchState['m
   let rangeIndex = 0
   for (let i = 0; i < matches.length; i++) {
     const match = matches[i]
+    const isActive = i === activeIndex
     while (rangeIndex < view.visibleRanges.length && view.visibleRanges[rangeIndex].to <= match.from) {
       rangeIndex++
     }
-    if (rangeIndex >= view.visibleRanges.length) break
-    if (match.to < view.visibleRanges[rangeIndex].from) continue
-    builder.add(match.from, match.to, i === activeIndex ? selectedSearchMatchMark : searchMatchMark)
+    const inView = rangeIndex < view.visibleRanges.length && match.to >= view.visibleRanges[rangeIndex].from
+    // 激活命中即使暂时在可视区外也保留装饰：外层编辑器滚动到该行时可直接显示。
+    if (!isActive && !inView) continue
+    builder.add(match.from, match.to, isActive ? selectedSearchMatchMark : searchMatchMark)
   }
   return builder.finish()
 }
@@ -121,6 +123,22 @@ function applySnapshotToView(view: CmEditorView, locator: () => BlockLocation | 
     })
   }
   view.dispatch({ effects: setBlockSearchState.of({ matches, activeIndex }) })
+  if (activeIndex >= 0 && matches[activeIndex]) {
+    const active = matches[activeIndex]
+    view.dispatch({ effects: CmEditorView.scrollIntoView(active.from, { y: 'nearest' }) })
+    // 长代码块通常没有自己的滚动条（高度随内容展开，外层编辑器滚动）。
+    // 用 DOM 节点 scrollIntoView 把内部激活行带到外层可视区。
+    requestAnimationFrame(() => {
+      try {
+        const result = view.domAtPos(active.from)
+        const node = result.node
+        const el = node.nodeType === 1 ? node as HTMLElement : node.parentElement
+        el?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      } catch {
+        // DOM 已销毁时忽略
+      }
+    })
+  }
 }
 
 export function registerCodeBlock(

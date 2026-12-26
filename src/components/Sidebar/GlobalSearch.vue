@@ -12,6 +12,9 @@
           :placeholder="t('search.searchPlaceholder')"
           @input="handleSearchInput"
           @keydown.enter="performSearch"
+          @keydown.down.prevent="navigateNext"
+          @keydown.up.prevent="navigatePrev"
+          @keydown.esc.prevent="clearSearch"
         >
         <input
           v-model="replaceQuery"
@@ -158,6 +161,7 @@
               v-for="(match, idx) in result.matches"
               :key="idx"
               class="match-item"
+              :class="{ active: match.engine && idx === currentMatchIndex }"
               @click="handleMatchClick(result, match)"
             >
               <span class="match-line">{{ match.engine ? match.kindLabel : `${match.line}:${match.column}` }}</span>
@@ -174,7 +178,7 @@
 </template>
 
 <script setup lang="ts">
-import { watch } from 'vue'
+import { watch, nextTick } from 'vue'
 import { useWorkspaceSearch } from '@/composables/useWorkspaceSearch'
 import { t } from '@/services/i18n'
 import type { TranslationKey } from '@electron-protocol/i18n/dictionaries'
@@ -185,6 +189,9 @@ const {
   isSearching,
   results,
   totalMatches,
+  currentMatchIndex,
+  navigateNext,
+  navigatePrev,
   options,
   expandedFiles,
   searchScope,
@@ -201,6 +208,18 @@ const {
 } = useWorkspaceSearch()
 
 // 存 i18n key 而非翻译结果：语言切换后模板里的 t() 会重新求值。
+function clearSearch(): void {
+  searchQuery.value = ''
+  replaceQuery.value = ''
+  performSearch()
+}
+
+watch(currentMatchIndex, async () => {
+  await nextTick()
+  const active = document.querySelector('.global-search .match-item.active') as HTMLElement | null
+  active?.scrollIntoView({ block: 'nearest' })
+})
+
 const searchScopes: { id: 'file' | 'folder' | 'all'; labelKey: TranslationKey }[] = [
   { id: 'file', labelKey: 'sidebar.currentFile' },
   { id: 'folder', labelKey: 'sidebar.currentFolder' },
@@ -438,6 +457,11 @@ watch([searchQuery, () => options.caseSensitive, () => options.wholeWord, () => 
 
   &:hover {
     background: var(--sidebar-hover-bg);
+  }
+
+  &.active {
+    background: var(--sidebar-hover-bg);
+    box-shadow: inset 2px 0 0 var(--primary-color);
   }
 }
 
