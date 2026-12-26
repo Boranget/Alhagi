@@ -51,6 +51,7 @@ import type { SearchConfig } from '@/utils/search'
 import { useResponsiveEditor } from '@/composables/useResponsiveEditor'
 import { toast } from '@/composables/useToast'
 import { isLargeDocumentContent } from '@/utils/largeDocument'
+import { t } from '@/services/i18n'
 
 const tabsStore = useTabsStore()
 const viewModeStore = useViewModeStore()
@@ -150,7 +151,7 @@ watch([activeTab, currentDescriptor], async ([tab]) => {
     ) {
       largeDocumentNotified.add(tab.id)
       const mb = (tab.content.length / 1_000_000).toFixed(1)
-      toast.info(`文件较大（约 ${mb} MB），已自动切换到源码模式以保证流畅`)
+      toast.info(t('editor.largeFileSwitched', { size: mb }))
     }
   }
 

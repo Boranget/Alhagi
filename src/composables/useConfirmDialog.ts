@@ -1,4 +1,5 @@
 import { reactive } from 'vue'
+import { t } from '@/services/i18n'
 
 export type ConfirmResult = 'confirm' | 'cancel' | 'extra'
 
@@ -30,10 +31,10 @@ function getSharedState() {
   if (!_sharedState) {
     _sharedState = reactive<ConfirmState>({
       visible: false,
-      title: '确认操作',
+      title: t('common.confirmAction'),
       message: '',
-      confirmText: '确定',
-      cancelText: '取消',
+      confirmText: t('common.ok'),
+      cancelText: t('common.cancel'),
       extraText: '',
       danger: false,
     })
@@ -42,10 +43,10 @@ function getSharedState() {
 }
 
 function applyOptions(state: ConfirmState, options: ConfirmOptions): void {
-  state.title = options.title ?? '确认操作'
+  state.title = options.title ?? t('common.confirmAction')
   state.message = options.message
-  state.confirmText = options.confirmText ?? '确定'
-  state.cancelText = options.cancelText ?? '取消'
+  state.confirmText = options.confirmText ?? t('common.ok')
+  state.cancelText = options.cancelText ?? t('common.cancel')
   state.extraText = options.extraText ?? ''
   state.danger = options.danger ?? false
 }

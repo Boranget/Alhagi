@@ -9,13 +9,9 @@ export function generateUUID(): string {
 export function extractTitleFromPath(filePath: string): string {
   const parts = filePath.split(/[/\\]/)
   const filename = parts[parts.length - 1]
-  return filename.replace(/\.md$/i, '') || '未命名'
+  return filename.replace(/\.md$/i, '') || filename
 }
 
-export function extractTitleFromContent(content: string): string {
-  const match = content.match(/^#\s+(.+)$/m)
-  return match ? match[1] : '未命名'
-}
 
 export function debounce<T extends (...args: unknown[]) => unknown>(
   func: T,

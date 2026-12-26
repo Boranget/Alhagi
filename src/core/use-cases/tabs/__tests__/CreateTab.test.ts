@@ -177,5 +177,18 @@ describe('CreateTab', () => {
       expect(mockTabRepository.findTabByFilePath).not.toHaveBeenCalled()
       expect(mockTabRepository.insert).toHaveBeenCalled()
     })
+
+    it('按 UI 传入的基名生成未命名标签并递增编号', async () => {
+      const first = await createTab.execute({ untitledBase: 'Untitled' })
+      expect(first.title).toBe('Untitled')
+
+      vi.mocked(mockTabRepository.getAll).mockReturnValue([
+        { title: 'Untitled' },
+        { title: 'Untitled-1' },
+        { title: 'notes' },
+      ] as never)
+      const second = await createTab.execute({ untitledBase: 'Untitled' })
+      expect(second.title).toBe('Untitled-2')
+    })
   })
 })

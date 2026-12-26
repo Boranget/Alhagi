@@ -59,7 +59,7 @@
         <button
           class="control-btn"
           :disabled="scale <= 0.25"
-          title="缩小"
+          :title="t('editor.zoomOut')"
           @click="zoomOut"
         >
           <Icon
@@ -73,7 +73,7 @@
         <button
           class="control-btn"
           :disabled="scale >= 3"
-          title="放大"
+          :title="t('editor.zoomIn')"
           @click="zoomIn"
         >
           <Icon
@@ -85,7 +85,7 @@
         <button
           class="control-btn"
           :disabled="scale === 1"
-          title="重置缩放"
+          :title="t('editor.resetZoom')"
           @click="resetZoom"
         >
           <Icon

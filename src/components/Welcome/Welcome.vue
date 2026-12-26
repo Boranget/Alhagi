@@ -2,10 +2,10 @@
   <div class="welcome-container">
     <div class="welcome-content">
       <h1 class="welcome-title">
-        欢迎使用顾念笔记
+        {{ t('welcome.title') }}
       </h1>
       <p class="welcome-subtitle">
-        一个简洁而强大的 Markdown 编辑器
+        {{ t('welcome.subtitle') }}
       </p>
       
       <div class="welcome-actions">
@@ -17,7 +17,7 @@
             name="plus"
             size="lg"
           />
-          <span class="action-text">新建文件</span>
+          <span class="action-text">{{ t('common.newFile') }}</span>
         </button>
         
         <button
@@ -28,7 +28,7 @@
             name="file"
             size="lg"
           />
-          <span class="action-text">打开文件</span>
+          <span class="action-text">{{ t('common.openFile') }}</span>
         </button>
         
         <button
@@ -39,13 +39,13 @@
             name="folder-open"
             size="lg"
           />
-          <span class="action-text">打开文件夹</span>
+          <span class="action-text">{{ t('common.openFolder') }}</span>
         </button>
       </div>
       
       <div class="welcome-section">
         <h2 class="section-title">
-          最近文件
+          {{ t('sidebar.recentFiles') }}
         </h2>
         <div
           v-if="recentFilesList.length > 0"
@@ -56,7 +56,7 @@
             :key="file.filePath"
             class="recent-file-item"
             :class="{ 'file-missing': missingFiles.has(file.filePath) }"
-            :title="missingFiles.has(file.filePath) ? '文件已不存在' : ''"
+            :title="missingFiles.has(file.filePath) ? t('welcome.missingTitle') : ''"
             @click="openRecentFile(file)"
           >
             <Icon
@@ -67,21 +67,21 @@
             <span
               v-if="missingFiles.has(file.filePath)"
               class="missing-badge"
-            >已失效</span>
+            >{{ t('welcome.missingBadge') }}</span>
           </div>
         </div>
         <div
           v-else
           class="no-files"
         >
-          暂无最近文件
+          {{ t('welcome.noRecent') }}
         </div>
         <button
           v-if="missingFiles.size > 0"
           class="clear-missing-btn"
           @click="removeMissing"
         >
-          清除 {{ missingFiles.size }} 条失效记录
+          {{ t('welcome.clearMissing') }} ({{ missingFiles.size }})
         </button>
       </div>
     </div>
@@ -98,6 +98,7 @@ import { useTabActions } from '@/composables/useTabActions'
 import { computed, onMounted, watch } from 'vue'
 import { Icon } from '@/components/Icons'
 import { useFileExistenceChecker } from '@/composables/useFileExistenceChecker'
+import { t } from '@/services/i18n'
 
 const prefsStore = usePreferencesStore()
 const { recentFiles } = storeToRefs(prefsStore)
@@ -128,7 +129,7 @@ watch(recentFilesList, (files) => {
 })
 
 async function createNewFile() {
-  await createTab({ title: '未命名' })
+  await createTab()
 }
 
 async function openExistingFile() {

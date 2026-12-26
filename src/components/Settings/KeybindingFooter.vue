@@ -4,20 +4,20 @@
       class="btn secondary"
       @click="$emit('reset-all')"
     >
-      重置全部
+      {{ t('keyboardSettings.resetAll') }}
     </button>
     <div class="export-import">
       <button
         class="btn secondary"
         @click="$emit('export')"
       >
-        导出
+        {{ t('keyboardSettings.export') }}
       </button>
       <button
         class="btn secondary"
         @click="$emit('import')"
       >
-        导入
+        {{ t('keyboardSettings.import') }}
       </button>
       <input
         ref="fileInputRef"
@@ -31,13 +31,14 @@
       class="btn primary"
       @click="$emit('save')"
     >
-      保存
+      {{ t('keyboardSettings.save') }}
     </button>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { t } from '@/services/i18n'
 
 const fileInputRef = ref<HTMLInputElement | null>(null)
 

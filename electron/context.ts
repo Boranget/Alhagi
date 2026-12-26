@@ -21,6 +21,7 @@ import { MenuBuilder } from './services/MenuBuilder'
 import { FileWatcher } from './services/FileWatcher'
 import { ClipboardService } from './services/ClipboardService'
 import { MAIN_PROCESS_COMMANDS } from './services/menu/mainProcessCommands'
+import { setCrashDialogLanguageProvider } from './services/crashHandler'
 import { IPC_CHANNELS } from '../electron-protocol/channels'
 import type { Language } from '../electron-protocol/i18n/dictionaries'
 
@@ -45,13 +46,14 @@ export class AppContext {
     // PreferenceStore → ThemeService → WindowManager / SettingsWindowManager
     //   → PreferenceBroadcaster → FileWatcher → 其余 IPC 服务 → MenuBuilder
     this.prefs = new PreferenceStore()
+    setCrashDialogLanguageProvider(() => this.readPreferredLanguage())
     this.theme = new ThemeService(this.prefs)
     this.windowManager = new WindowManager(this.prefs, this.theme, viteDevServerUrl, rendererDist)
     this.settingsWindow = new SettingsWindowManager(this.prefs, this.theme, viteDevServerUrl, rendererDist)
     this.preferenceBroadcaster = new PreferenceBroadcaster(this.windowManager, this.settingsWindow)
     this.fileWatcher = new FileWatcher(this.windowManager)
     this.windowManager.attachFileWatcher(this.fileWatcher)
-    this.fileSystem = new FileSystemService(this.windowManager, this.fileWatcher)
+    this.fileSystem = new FileSystemService(this.windowManager, this.fileWatcher, () => this.readPreferredLanguage())
     this.dialog = new DialogService(this.windowManager)
     this.search = new SearchService()
     this.windowIpc = new WindowIpcHandlers(this.windowManager, this.theme)
@@ -94,7 +96,7 @@ export class AppContext {
       const handler = MAIN_PROCESS_COMMANDS[commandId]
       if (!handler) return { success: false, data: false }
       const win = BrowserWindow.fromWebContents(event.sender)
-      handler({ windowManager: this.windowManager, windowId: win?.id })
+      handler({ windowManager: this.windowManager, windowId: win?.id, getLanguage: () => this.readPreferredLanguage() })
       return { success: true, data: true }
     })
 

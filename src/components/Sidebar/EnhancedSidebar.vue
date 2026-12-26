@@ -10,7 +10,7 @@
           :key="tab.id"
           class="sidebar-tab"
           :class="{ active: activeSidebarTab === tab.id }"
-          :title="tab.label"
+          :title="t(tab.labelKey)"
           @click="selectTab(tab.id)"
         >
           <Icon
@@ -21,7 +21,7 @@
       </div>
       <button
         class="sidebar-tab settings-tab"
-        title="设置"
+        :title="t('common.settings')"
         @click="emit('open-settings')"
       >
         <Icon
@@ -51,6 +51,8 @@ import GlobalSearch from './GlobalSearch.vue'
 import DocumentOutline from './DocumentOutline.vue'
 import { Icon } from '@/components/Icons'
 import { eventBus, AppEvents } from '@adapters/composables/useEventBus'
+import { t } from '@/services/i18n'
+import type { TranslationKey } from '@electron-protocol/i18n/dictionaries'
 
 const emit = defineEmits<{
   (e: 'open-settings'): void
@@ -65,11 +67,11 @@ const sidebarWidth = ref(SIDEBAR_DEFAULT_WIDTH)
 
 let unsubscribeSidebarView: (() => void) | null = null
 
-const sidebarTabs = [
-  { id: 'files' as const, label: '文件资源管理器', icon: 'folder' },
-  { id: 'recent' as const, label: '最近文件', icon: 'file' },
-  { id: 'search' as const, label: '搜索', icon: 'search' },
-  { id: 'outline' as const, label: '文档大纲', icon: 'list' }
+const sidebarTabs: { id: 'files' | 'recent' | 'search' | 'outline'; labelKey: TranslationKey; icon: string }[] = [
+  { id: 'files', labelKey: 'sidebar.fileExplorer', icon: 'folder' },
+  { id: 'recent', labelKey: 'sidebar.recentFiles', icon: 'file' },
+  { id: 'search', labelKey: 'search.searchPlaceholder', icon: 'search' },
+  { id: 'outline', labelKey: 'sidebar.documentOutline', icon: 'list' }
 ]
 
 onMounted(() => {

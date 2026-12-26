@@ -1,7 +1,7 @@
 <template>
   <div class="document-outline">
     <div class="outline-header">
-      <span>{{ t('documentOutline') }}</span>
+      <span>{{ t('sidebar.documentOutline') }}</span>
     </div>
     <div
       v-if="headings.length > 0"
@@ -20,7 +20,7 @@
       v-else
       class="empty-state"
     >
-      <p>{{ t('noHeadings') }}</p>
+      <p>{{ t('sidebar.noHeadings') }}</p>
     </div>
   </div>
 </template>

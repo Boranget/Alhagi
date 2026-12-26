@@ -4,6 +4,7 @@ import { useFileExplorerStore } from '@/stores/fileExplorer'
 import { useTabsStore } from '@/stores/tabs'
 import { extractTitleFromPath } from '@/utils/helpers'
 import { toast } from '@/composables/useToast'
+import { t } from '@/services/i18n'
 
 /** 命令 payload 在中介者边界是动态的；按各 case 实际消费的字段声明 */
 interface FileExplorerCommandParams {
@@ -67,7 +68,7 @@ export class FileExplorerCommandHandler {
     })
     for (const tab of affected) {
       tabsStore.markDirty(tab.id)
-      toast.warning(`「${tab.title}」已被删除。标签内容仍可保存，保存后会重新创建文件。`)
+      toast.warning(t('explorer.deletedWarning', { title: tab.title }))
     }
   }
 

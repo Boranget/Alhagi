@@ -17,6 +17,7 @@ import {
   createSuccessResponse,
   createErrorResponse,
 } from '../../electron-protocol'
+import { translate, type Language, type TranslationKey } from '../../electron-protocol/i18n/dictionaries'
 import { registerHandler } from '../ipc-handler'
 import type { WindowManager } from './WindowManager'
 import type { FileWatcher } from './FileWatcher'
@@ -26,7 +27,13 @@ export class FileSystemService {
     private windowManager: WindowManager,
     /** P2-10：写文件后调 markSaved 抑制 chokidar 自触发 */
     private fileWatcher: FileWatcher,
+    /** 原生对话框文案语言（由 AppContext 从偏好读取） */
+    private getLanguage: () => Language,
   ) {}
+
+  private t(key: TranslationKey): string {
+    return translate(key, this.getLanguage())
+  }
 
   registerHandlers(): void {
     this.registerOpen()
@@ -130,7 +137,7 @@ export class FileSystemService {
         properties: ['openFile'],
         filters: [
           { name: 'Markdown', extensions: ['md', 'markdown'] },
-          { name: '所有文件', extensions: ['*'] },
+          { name: this.t('dialogs.allFiles'), extensions: ['*'] },
         ],
       })
       if (result.canceled || result.filePaths.length === 0) return createSuccessResponse(null)
@@ -165,7 +172,7 @@ export class FileSystemService {
           defaultPath: defaultPath || 'untitled.md',
           filters: [
             { name: 'Markdown', extensions: ['md'] },
-            { name: '所有文件', extensions: ['*'] },
+            { name: this.t('dialogs.allFiles'), extensions: ['*'] },
           ],
         })
         if (result.canceled || !result.filePath) return createSuccessResponse(null)
@@ -215,12 +222,12 @@ export class FileSystemService {
         const win = this.windowManager.getMainWindow()
         if (!win) return createErrorResponse(IPCErrorCode.UNKNOWN_ERROR, 'Window not initialized')
         const ext = format === 'html' ? 'html' : format === 'txt' ? 'txt' : 'md'
-        const filterName = ext === 'html' ? 'HTML' : ext === 'txt' ? '纯文本' : 'Markdown'
+        const filterName = ext === 'html' ? 'HTML' : ext === 'txt' ? this.t('dialogs.plainText') : 'Markdown'
         const result = await dialog.showSaveDialog(win, {
           defaultPath: defaultPath || `untitled.${ext}`,
           filters: [
             { name: filterName, extensions: [ext] },
-            { name: '所有文件', extensions: ['*'] },
+            { name: this.t('dialogs.allFiles'), extensions: ['*'] },
           ],
         })
         if (result.canceled || !result.filePath) return null
@@ -344,7 +351,7 @@ export class FileSystemService {
         // 新建一个同名条目等于把用户原文件清空。
         try {
           await fs.access(newPath)
-          return createErrorResponse(IPCErrorCode.FILE_CREATE_ERROR, `目标已存在: ${newPath}`)
+          return createErrorResponse(IPCErrorCode.FILE_CREATE_ERROR, translate('errors.targetExists', this.getLanguage(), { path: newPath }))
         } catch {
           // 不存在，继续创建
         }

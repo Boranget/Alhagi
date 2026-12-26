@@ -1,13 +1,12 @@
 import { useTabsStore } from '@/stores/tabs'
 import { getEditorServiceGateway } from '@adapters/gateways/EditorServiceGateway'
-import { useSelectDialog } from '@/composables/useSelectDialog'
 import { toast } from '@/composables/useToast'
 import { electronService } from '@/services/electron/ElectronService'
 import { xssSanitizer } from '@/services/xssSanitizer'
+import { t } from '@/services/i18n'
 
 export function useExport() {
   const tabsStore = useTabsStore()
-  const selectDialog = useSelectDialog()
 
   function getFullHtml(title: string): string {
     let content = ''
@@ -68,10 +67,10 @@ ${content}
     if (electronService.isAvailable()) {
       const resp = await electronService.exportText(exportContent, `${baseName}${extension}`, format)
       if (!resp.success) {
-        toast.error('导出失败')
+        toast.error(t('export.failed'))
         return
       }
-      if (resp.data) toast.success(`已导出：${resp.data}`)
+      if (resp.data) toast.success(t('export.exported', { path: resp.data }))
       return
     }
 
@@ -87,39 +86,18 @@ ${content}
 
   async function exportPdf(html: string, title: string) {
     if (!electronService.isAvailable()) {
-      toast.error('当前环境不支持 PDF 导出')
+      toast.error(t('export.pdfUnsupported'))
       return
     }
     const resp = await electronService.exportPdf(html, `${baseNameOf(title)}.pdf`)
     if (!resp.success) {
-      toast.error('PDF 导出失败')
+      toast.error(t('export.pdfFailed'))
       return
     }
-    if (resp.data) toast.success(`已导出：${resp.data}`)
-  }
-
-  async function showExportDialog() {
-    const activeTab = tabsStore.activeTab
-    if (!activeTab) return
-
-    const exportOptions = [
-      { label: 'Markdown (.md)', value: 'md' },
-      { label: 'HTML (.html)', value: 'html' },
-      { label: 'Plain Text (.txt)', value: 'txt' }
-    ]
-
-    const selectedValue = await selectDialog.select({
-      title: '选择导出格式',
-      options: exportOptions,
-    })
-
-    if (selectedValue) {
-      void exportFile(activeTab.content, activeTab.title, selectedValue as 'md' | 'html' | 'txt')
-    }
+    if (resp.data) toast.success(t('export.exported', { path: resp.data }))
   }
 
   return {
-    showExportDialog,
     exportFile,
     exportPdf,
     getFullHtml

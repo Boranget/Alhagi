@@ -6,12 +6,12 @@
   >
     <div class="settings-panel">
       <div class="settings-header">
-        <h2>设置</h2>
+        <h2>{{ t('common.settings') }}</h2>
         <button
           class="close-btn"
           @click="close"
         >
-          关闭
+          {{ t('common.close') }}
         </button>
       </div>
 
@@ -24,7 +24,7 @@
             :class="{ active: activeSection === section.id }"
             @click="activeSection = section.id"
           >
-            {{ section.label }}
+            {{ t(section.labelKey) }}
           </button>
         </div>
 
@@ -34,21 +34,21 @@
             v-show="activeSection === 'general'"
             class="settings-section"
           >
-            <h3>启动行为</h3>
+            <h3>{{ t('settings.startupBehavior') }}</h3>
             <div class="setting-item">
-              <label>启动模式</label>
+              <label>{{ t('settings.launchMode') }}</label>
               <select
                 :value="prefsStore.launchMode"
                 @change="onSelect('launchMode', $event)"
               >
                 <option value="last-session">
-                  恢复上次状态
+                  {{ t('settings.restore') }}
                 </option>
                 <option value="welcome">
-                  欢迎页
+                  {{ t('settings.welcome') }}
                 </option>
                 <option value="empty">
-                  空白编辑器
+                  {{ t('settings.blank') }}
                 </option>
               </select>
             </div>
@@ -59,7 +59,7 @@
             v-show="activeSection === 'save'"
             class="settings-section"
           >
-            <h3>自动保存</h3>
+            <h3>{{ t('settings.autoSave') }}</h3>
             <div class="setting-item">
               <label>
                 <input
@@ -67,11 +67,11 @@
                   :checked="prefsStore.autoSave"
                   @change="onCheckbox('autoSave', $event)"
                 >
-                启用自动保存
+                {{ t('settings.enableAutoSave') }}
               </label>
             </div>
             <div class="setting-item">
-              <label>自动保存间隔 (秒)</label>
+              <label>{{ t('settings.autoSaveInterval') }}</label>
               <input
                 type="number"
                 min="1"
@@ -87,26 +87,26 @@
             v-show="activeSection === 'appearance'"
             class="settings-section"
           >
-            <h3>主题</h3>
+            <h3>{{ t('settings.theme') }}</h3>
             <div class="setting-item">
-              <label>主题</label>
+              <label>{{ t('settings.theme') }}</label>
               <select
                 :value="prefsStore.theme"
                 @change="onSelect('theme', $event)"
               >
                 <option value="light">
-                  浅色
+                  {{ t('settings.light') }}
                 </option>
                 <option value="dark">
-                  深色
+                  {{ t('settings.dark') }}
                 </option>
                 <option value="system">
-                  跟随系统
+                  {{ t('settings.system') }}
                 </option>
               </select>
             </div>
 
-            <h3>界面元素</h3>
+            <h3>{{ t('settings.interfaceElements') }}</h3>
             <div class="setting-item">
               <label>
                 <input
@@ -114,7 +114,7 @@
                   :checked="prefsStore.hideScrollBars"
                   @change="onCheckbox('hideScrollBars', $event)"
                 >
-                隐藏滚动条
+                {{ t('settings.hideScrollBars') }}
               </label>
             </div>
           </div>
@@ -124,9 +124,9 @@
             v-show="activeSection === 'editor'"
             class="settings-section"
           >
-            <h3>字体（所见即所得视图）</h3>
+            <h3>{{ t('settings.wysiwygFont') }}</h3>
             <div class="setting-item">
-              <label>字体大小</label>
+              <label>{{ t('settings.fontSize') }}</label>
               <input
                 type="range"
                 :min="EDITOR.MIN_FONT_SIZE"
@@ -138,7 +138,7 @@
               <span class="setting-value">{{ prefsStore.fontSize }} px</span>
             </div>
             <div class="setting-item">
-              <label>行高</label>
+              <label>{{ t('settings.lineHeight') }}</label>
               <input
                 type="range"
                 :min="EDITOR.MIN_LINE_HEIGHT"
@@ -150,19 +150,19 @@
               <span class="setting-value">{{ prefsStore.lineHeight.toFixed(1) }}</span>
             </div>
             <div class="setting-item compact">
-              <span class="setting-hint">影响 Markdown 正文、标题、列表、引用和内嵌代码块。</span>
+              <span class="setting-hint">{{ t('settings.wysiwygHint') }}</span>
               <button
                 type="button"
                 class="btn-small"
                 @click="resetWysiwygTypography"
               >
-                恢复默认
+                {{ t('settings.restoreDefaults') }}
               </button>
             </div>
 
-            <h3>字体（源码模式）</h3>
+            <h3>{{ t('settings.sourceFont') }}</h3>
             <div class="setting-item">
-              <label>字体大小</label>
+              <label>{{ t('settings.fontSize') }}</label>
               <input
                 type="range"
                 :min="EDITOR.MIN_FONT_SIZE"
@@ -174,7 +174,7 @@
               <span class="setting-value">{{ prefsStore.sourceFontSize }} px</span>
             </div>
             <div class="setting-item">
-              <label>行高</label>
+              <label>{{ t('settings.lineHeight') }}</label>
               <input
                 type="range"
                 :min="EDITOR.MIN_LINE_HEIGHT"
@@ -186,19 +186,19 @@
               <span class="setting-value">{{ prefsStore.sourceLineHeight.toFixed(1) }}</span>
             </div>
             <div class="setting-item compact">
-              <span class="setting-hint">影响 Markdown 源码模式、分屏源码侧和纯文本编辑器。</span>
+              <span class="setting-hint">{{ t('settings.sourceHint') }}</span>
               <button
                 type="button"
                 class="btn-small"
                 @click="resetSourceTypography"
               >
-                恢复默认
+                {{ t('settings.restoreDefaults') }}
               </button>
             </div>
 
-            <h3>缩放</h3>
+            <h3>{{ t('settings.zoom') }}</h3>
             <div class="setting-item">
-              <label>界面缩放</label>
+              <label>{{ t('settings.interfaceZoom') }}</label>
               <input
                 type="number"
                 min="50"
@@ -209,9 +209,9 @@
               <span class="zoom-percent">{{ prefsStore.zoom }}%</span>
             </div>
 
-            <h3>行尾符</h3>
+            <h3>{{ t('settings.lineEnding') }}</h3>
             <div class="setting-item">
-              <label>默认行尾符</label>
+              <label>{{ t('settings.defaultLineEnding') }}</label>
               <select
                 :value="prefsStore.lineEnding"
                 @change="onSelect('lineEnding', $event)"
@@ -231,9 +231,9 @@
             v-show="activeSection === 'images'"
             class="settings-section"
           >
-            <h3>图片插入</h3>
+            <h3>{{ t('settings.imageInsertion') }}</h3>
             <div class="setting-item">
-              <label>默认插入模式</label>
+              <label>{{ t('settings.defaultImageInsertMode') }}</label>
               <select
                 :value="prefsStore.imageInsertMode"
                 @change="onSelect('imageInsertMode', $event)"
@@ -252,28 +252,28 @@
               v-show="prefsStore.imageInsertMode === 'copy'"
               class="setting-item vertical"
             >
-              <label>目标路径</label>
+              <label>{{ t('settings.targetPath') }}</label>
               <div class="path-help">
                 <p class="help-text">
-                  设置图片保存位置。支持路径变量，留空则使用默认路径（./）。
+                  {{ t('settings.pathHelp') }}
                 </p>
                 <p class="help-label">
-                  可用变量：
+                  {{ t('settings.availableVariables') }}
                 </p>
                 <div class="path-variables">
-                  <code>{filename}</code> - 当前文档名（无扩展名）
-                  <code>{filedir}</code> - 当前文档目录名
-                  <code>{date}</code> - 当前日期（格式：20260913）
-                  <code>{time}</code> - 当前时间（格式：143025）
-                  <code>{datetime}</code> - 日期时间组合
+                  <code>{filename}</code> - {{ t('settings.filenameVar') }}
+                  <code>{filedir}</code> - {{ t('settings.filedirVar') }}
+                  <code>{date}</code> - {{ t('settings.dateVar') }}
+                  <code>{time}</code> - {{ t('settings.timeVar') }}
+                  <code>{datetime}</code> - {{ t('settings.datetimeVar') }}
                 </div>
                 <p class="help-label">
-                  示例：
+                  {{ t('settings.examples') }}
                 </p>
                 <div class="path-examples">
-                  <p><code>./</code> - 保存到文档同级目录</p>
-                  <p><code>./{filename}.assets/</code> - 文档专属assets文件夹</p>
-                  <p><code>./images/{date}/</code> - 按日期分组的图片文件夹</p>
+                  <p><code>./</code> - {{ t('settings.exampleSameDir') }}</p>
+                  <p><code>./{filename}.assets/</code> - {{ t('settings.exampleAssets') }}</p>
+                  <p><code>./images/{date}/</code> - {{ t('settings.exampleDate') }}</p>
                 </div>
                 <input
                   type="text"
@@ -289,7 +289,7 @@
               v-show="prefsStore.imageInsertMode === 'copy'"
               class="setting-item"
             >
-              <label>优先使用相对路径</label>
+              <label>{{ t('settings.imagePreferRelativePath') }}</label>
               <input
                 type="checkbox"
                 :checked="prefsStore.imagePreferRelativePath"
@@ -301,7 +301,7 @@
               v-show="prefsStore.imageInsertMode === 'copy'"
               class="setting-item"
             >
-              <label>对本地图片应用规则</label>
+              <label>{{ t('settings.imageApplyToLocal') }}</label>
               <input
                 type="checkbox"
                 :checked="prefsStore.imageApplyToLocal"
@@ -313,7 +313,7 @@
               v-show="prefsStore.imageInsertMode === 'copy'"
               class="setting-item"
             >
-              <label>对网络图片应用规则</label>
+              <label>{{ t('settings.imageApplyToRemote') }}</label>
               <input
                 type="checkbox"
                 :checked="prefsStore.imageApplyToRemote"
@@ -325,7 +325,7 @@
               v-show="prefsStore.imageInsertMode === 'copy'"
               class="setting-item"
             >
-              <label>插入时自动转义图片URL</label>
+              <label>{{ t('settings.imageEscapeUrl') }}</label>
               <input
                 type="checkbox"
                 :checked="prefsStore.imageEscapeUrl"
@@ -339,9 +339,9 @@
             v-show="activeSection === 'language'"
             class="settings-section"
           >
-            <h3>语言</h3>
+            <h3>{{ t('settings.language') }}</h3>
             <div class="setting-item">
-              <label>界面语言</label>
+              <label>{{ t('settings.interfaceLanguage') }}</label>
               <select
                 :value="prefsStore.language"
                 @change="onSelect('language', $event)"
@@ -361,13 +361,13 @@
             v-show="activeSection === 'keyboard'"
             class="settings-section"
           >
-            <h3>快捷键</h3>
+            <h3>{{ t('settings.keyboard') }}</h3>
             <div class="setting-item">
               <button
                 class="open-keyboard-btn"
                 @click="openKeyboardSettings"
               >
-                打开快捷键设置
+                {{ t('settings.openKeyboardSettings') }}
               </button>
             </div>
           </div>
@@ -377,7 +377,7 @@
             v-show="activeSection === 'developer'"
             class="settings-section"
           >
-            <h3>开发工具</h3>
+            <h3>{{ t('settings.developerTools') }}</h3>
             <div class="setting-item">
               <label>
                 <input
@@ -385,7 +385,7 @@
                   :checked="prefsStore.devToolsOnStartup"
                   @change="onCheckbox('devToolsOnStartup', $event)"
                 >
-                启动时打开开发者工具
+                {{ t('settings.devToolsOnStartup') }}
               </label>
             </div>
           </div>
@@ -415,27 +415,28 @@
 import { ref } from 'vue'
 import { usePreferencesStore, type Preferences } from '@/stores/preferences'
 import { t } from '@/services/i18n'
+import type { TranslationKey } from '@electron-protocol/i18n/dictionaries'
 import { electronService } from '@/services/electron/ElectronService'
 import { EDITOR } from '@/constants'
 import KeyboardSettings from './KeyboardSettings.vue'
 
 interface SettingsSection {
   id: string
-  label: string
+  labelKey: TranslationKey
 }
 
 const prefsStore = usePreferencesStore()
 const showKeyboardSettings = ref(false)
 
 const sections: SettingsSection[] = [
-  { id: 'general', label: '通用' },
-  { id: 'save', label: '保存' },
-  { id: 'appearance', label: '外观' },
-  { id: 'editor', label: '编辑器' },
-  { id: 'images', label: '图片' },
-  { id: 'language', label: '语言' },
-  { id: 'keyboard', label: '快捷键' },
-  { id: 'developer', label: '开发' }
+  { id: 'general', labelKey: 'settings.general' },
+  { id: 'save', labelKey: 'settings.save' },
+  { id: 'appearance', labelKey: 'settings.appearance' },
+  { id: 'editor', labelKey: 'settings.editor' },
+  { id: 'images', labelKey: 'settings.images' },
+  { id: 'language', labelKey: 'settings.language' },
+  { id: 'keyboard', labelKey: 'settings.keyboard' },
+  { id: 'developer', labelKey: 'settings.developer' }
 ]
 
 const activeSection = ref('general')

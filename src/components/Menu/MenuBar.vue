@@ -21,7 +21,7 @@
     <div class="menu-bar-actions">
       <button
         class="menu-action-btn"
-        title="命令面板 (Ctrl+Shift+P)"
+        :title="t('commands.help.commandPalette') + ' (Ctrl+Shift+P)'"
         @click="openCommandPalette"
       >
         <span class="action-icon">⌘</span>
@@ -51,7 +51,7 @@ const menuGroups = computed<Array<{ category: CommandCategory; commands: Command
 
 function getCategoryLabel(category: CommandCategory): string {
   // CATEGORY_LABELS 的值已经是 i18n key（'menu.category.<cat>'），统一走 t() 翻译
-  return t(CATEGORY_LABELS[category] || category)
+  return t(CATEGORY_LABELS[category])
 }
 
 function toggleMenu(category: CommandCategory) {

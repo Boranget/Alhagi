@@ -16,6 +16,7 @@ import { useTabsStore } from '@/stores/tabs'
 import { eventBus as defaultEventBus, AppEvents } from '@/events/eventBus'
 import type { IEventBus } from '@core/domain/ports/gateways/IEventBus'
 import { useTabService } from '@/services/tabService'
+import { t } from '@/services/i18n'
 import { useConfirmDialog } from '@/composables/useConfirmDialog'
 import { toast } from '@/composables/useToast'
 import { executeCommand } from '@/commands'
@@ -101,19 +102,18 @@ export class ElectronEventHandler {
           if (kind === 'deleted') {
             this.tabsStore.markDirty(tab.id)
             window.setTimeout(() => {
-              toast.warning(`文件「${tab.title}」已被外部删除。\n标签内容仍可保存，会重新创建文件。`)
+              toast.warning(t('externalFile.deletedWarning', { title: tab.title }))
             }, 0)
             return
           }
 
           const shouldReload = await this.confirm({
-            title: '外部文件变更',
+            title: t('externalFile.title'),
             message: tab.isDirty
-              ? `文件「${tab.title}」已被外部修改，但当前标签有未保存的更改。\n\n` +
-                `点击「重新加载」从磁盘重新加载（丢弃当前修改）；点击「保留」保留当前修改。`
-              : `文件「${tab.title}」已被外部修改。\n\n点击「重新加载」从磁盘重新加载；点击「保留」保留当前内容。`,
-            confirmText: '重新加载',
-            cancelText: '保留',
+              ? t('externalFile.modifiedDirty', { title: tab.title })
+              : t('externalFile.modifiedClean', { title: tab.title }),
+            confirmText: t('common.reload'),
+            cancelText: t('common.keep'),
             danger: tab.isDirty,
           })
 

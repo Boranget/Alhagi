@@ -1,4 +1,5 @@
 // ============================================================
+import { t } from '@/services/i18n'
 // DI Container — 依赖注入容器 (InversifyJS)
 // ============================================================
 //
@@ -111,7 +112,8 @@ container.bind<CreateTab>(TYPES.CreateTabUseCase).toDynamicValue(() => {
   return new CreateTab(
     container.get<ITabRepository>(TYPES.TabRepository),
     container.get<IEventBus>(TYPES.EventBus),
-    container.get<IElectronSync>(TYPES.ElectronSync)
+    container.get<IElectronSync>(TYPES.ElectronSync),
+    () => t('tabs.untitled'),
   )
 }).inSingletonScope()
 

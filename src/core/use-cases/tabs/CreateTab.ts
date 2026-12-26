@@ -12,7 +12,12 @@ export class CreateTab {
   constructor(
     private tabRepository: ITabRepository,
     private eventBus: IEventBus,
-    private electronSync: IElectronSync
+    private electronSync: IElectronSync,
+    /**
+     * 未命名标签基名的展示策略（由组合根注入 t('tabs.untitled')）。
+     * 领域层不感知语言；调用方无需各自传 title，避免 Ctrl+N 等路径漏翻。
+     */
+    private getUntitledTitle: () => string = () => TABS.NEW_TAB_TITLE,
   ) {}
 
   async execute(options: CreateTabOptions = {}): Promise<Tab> {
@@ -51,7 +56,7 @@ export class CreateTab {
       filePath,
       content,
       isDirty: false,
-      title: options.title || this.generateUntitledTitle(),
+      title: options.title || this.generateUntitledTitle(options.untitledBase ?? this.getUntitledTitle()),
       viewMode,
       splitRatio: options.splitRatio ?? 50,
       fileType,
@@ -85,15 +90,14 @@ export class CreateTab {
     return tab
   }
 
-  private generateUntitledTitle(): string {
+  private generateUntitledTitle(base: string): string {
     const allTabs = this.tabRepository.getAll()
+    // 只统计同基名的自动命名标签（Untitled / Untitled-1 …），
+    // 用户手动命名的标签不参与编号。
     const untitledCount = allTabs.filter(tab =>
-      tab.title.startsWith(TABS.NEW_TAB_TITLE)
+      tab.title === base || tab.title.startsWith(`${base}-`)
     ).length
-    if (untitledCount === 0) {
-      return TABS.NEW_TAB_TITLE
-    }
-    return `${TABS.NEW_TAB_TITLE}-${untitledCount}`
+    return untitledCount === 0 ? base : `${base}-${untitledCount}`
   }
 
   private async syncOpenedFiles(): Promise<void> {

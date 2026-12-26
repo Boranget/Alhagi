@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url'
 import type { PreferenceStore } from './PreferenceStore'
 import type { ThemeService } from './ThemeService'
 import { attachRendererCrashHandler } from './crashHandler'
+import { translate, type Language } from '../../electron-protocol/i18n/dictionaries'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -54,6 +55,11 @@ export class SettingsWindowManager {
     return this.window
   }
 
+  private readLanguage(): Language {
+    const lang = this.prefs.getUserPreferences()?.language
+    return lang === 'en' ? 'en' : 'zh-CN'
+  }
+
   private create(): BrowserWindow {
     const state = this.prefs.getSettingsWindowState()
     const backgroundColor = this.theme.getBackgroundColor()
@@ -65,7 +71,7 @@ export class SettingsWindowManager {
       y: state.y,
       minWidth: 600,
       minHeight: 400,
-      title: '设置',
+      title: translate('common.settings', this.readLanguage()),
       // 设置窗使用纯自绘 chrome —— SettingsPanel 内部的 header 已是面板风格，
       // OS 标题栏冗余。frame:false 完全隐藏 OS chrome（标题栏 + 边框 + 菜单栏）。
       // SettingsPanel 内的 .settings-header 用 -webkit-app-region: drag 提供拖拽区，

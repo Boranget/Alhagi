@@ -1,4 +1,5 @@
 import { reactive } from 'vue'
+import { t } from '@/services/i18n'
 
 export interface InputDialogOptions {
   title: string
@@ -27,8 +28,8 @@ const state = reactive<InputDialogState>({
   title: '',
   defaultValue: '',
   placeholder: '',
-  confirmText: '确定',
-  cancelText: '取消',
+  confirmText: t('common.ok'),
+  cancelText: t('common.cancel'),
 })
 
 const queue: InputDialogRequest[] = []
@@ -38,8 +39,8 @@ function applyOptions(options: InputDialogOptions): void {
   state.title = options.title
   state.defaultValue = options.defaultValue ?? ''
   state.placeholder = options.placeholder ?? ''
-  state.confirmText = options.confirmText ?? '确定'
-  state.cancelText = options.cancelText ?? '取消'
+  state.confirmText = options.confirmText ?? t('common.ok')
+  state.cancelText = options.cancelText ?? t('common.cancel')
 }
 
 function showNext(): void {

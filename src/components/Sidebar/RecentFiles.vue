@@ -53,7 +53,7 @@
             :key="file.filePath"
             class="recent-file-item"
             :class="{ 'file-missing': missingFiles.has(file.filePath) }"
-            :title="missingFiles.has(file.filePath) ? '文件已不存在' : ''"
+            :title="missingFiles.has(file.filePath) ? t('welcome.missingTitle') : ''"
             @click="openFile(file)"
           >
             <Icon
@@ -78,7 +78,7 @@
             :key="file.filePath"
             class="recent-file-item"
             :class="{ 'file-missing': missingFiles.has(file.filePath) }"
-            :title="missingFiles.has(file.filePath) ? '文件已不存在' : ''"
+            :title="missingFiles.has(file.filePath) ? t('welcome.missingTitle') : ''"
             @click="openFile(file)"
           >
             <Icon

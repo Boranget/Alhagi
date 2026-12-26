@@ -7,7 +7,7 @@
       v-if="isImmersiveMode"
       class="immersive-tip"
     >
-      按 Esc 退出沉浸模式
+      {{ t('editor.escExitImmersive') }}
     </div>
     <div class="app-content">
       <Transition name="sidebar-slide">
@@ -70,6 +70,7 @@ import { useInputDialog } from '@/composables/useInputDialog'
 import { useSelectDialog } from '@/composables/useSelectDialog'
 import { eventBus, AppEvents } from '@/events/eventBus'
 import { getEditorServiceGateway } from '@adapters/gateways/EditorServiceGateway'
+import { t } from '@/services/i18n'
 import TabBar from '@/components/Tabs/TabBar.vue'
 import EnhancedSidebar from '@/components/Sidebar/EnhancedSidebar.vue'
 import StatusBar from '@/components/StatusBar/StatusBar.vue'

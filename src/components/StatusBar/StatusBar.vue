@@ -97,17 +97,17 @@
       >
         <button
           class="zoom-btn"
-          title="缩小"
+          :title="t('statusBar.zoomOut')"
           @click.stop="prefsStore.zoomOut()"
         >−</button>
         <span
           class="zoom-value"
-          title="点击重置为 100%"
+          :title="t('statusBar.zoomReset')"
           @click.stop="prefsStore.resetZoom()"
         >{{ zoom }}%</span>
         <button
           class="zoom-btn"
-          title="放大"
+          :title="t('statusBar.zoomIn')"
           @click.stop="prefsStore.zoomIn()"
         >+</button>
       </span>
@@ -235,7 +235,7 @@ function toggleViewMode() {
 
   // 大文档只有 CodeMirror 实例，切到 wysiwyg/split 不会有内容可渲染。
   if (isLargeDocumentContent(activeTab.value.content)) {
-    toast.warning('文件过大，已锁定为源码模式以保证流畅')
+    toast.warning(t('statusBar.largeFileLocked'))
     return
   }
 

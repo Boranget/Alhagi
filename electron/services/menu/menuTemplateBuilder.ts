@@ -27,7 +27,7 @@ import type {
   CommandCategory,
   Platform,
 } from '../../../electron-protocol/commands/types'
-import { translate, type Language } from '../../../electron-protocol/i18n/dictionaries'
+import { translate, type Language, type TranslationKey } from '../../../electron-protocol/i18n/dictionaries'
 import { IPC_CHANNELS } from '../../../electron-protocol/channels'
 import { keybindingToAccelerator } from './keybindingToAccelerator'
 import { NATIVE_ROLE_MAP } from './nativeRoleMap'
@@ -45,7 +45,7 @@ export interface BuildOptions {
  */
 export function buildMenuTemplate(opts: BuildOptions): MenuItemConstructorOptions[] {
   const { language, platform, windowManager } = opts
-  const t = (key: string) => translate(key, language)
+  const t = (key: TranslationKey) => translate(key, language)
   const grouped = getGroupedMenuCommands()
   const template: MenuItemConstructorOptions[] = []
 
@@ -78,7 +78,7 @@ interface SubmenuCtx {
   language: Language
   platform: Platform
   windowManager: WindowManager
-  t: (key: string) => string
+  t: (key: TranslationKey) => string
 }
 
 function buildSubmenu(
@@ -121,7 +121,7 @@ function buildViewSubmenu(commands: CommandEntry[], ctx: SubmenuCtx): MenuItemCo
   const items = (ids: string[]): MenuItemConstructorOptions[] => ids
     .map(id => item(id))
     .filter((entry): entry is MenuItemConstructorOptions => entry !== null)
-  const submenu = (labelKey: string, ids: string[]): MenuItemConstructorOptions | null => {
+  const submenu = (labelKey: TranslationKey, ids: string[]): MenuItemConstructorOptions | null => {
     const children = items(ids)
     if (children.length === 0) return null
     return { label: ctx.t(labelKey), submenu: children }
@@ -204,6 +204,7 @@ function buildItem(cmd: CommandEntry, ctx: SubmenuCtx): MenuItemConstructorOptio
         mainHandler({
           windowManager: ctx.windowManager,
           windowId: focusedWindow instanceof BrowserWindow ? focusedWindow.id : undefined,
+          getLanguage: () => ctx.language,
         })
       },
     }

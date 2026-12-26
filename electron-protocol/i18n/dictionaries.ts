@@ -17,7 +17,11 @@ export interface Translations {
 // 渲染端走 src/services/i18n.ts 的响应式 t() 包装（依赖 currentLanguage ref）。
 // 主进程则调用这个无副作用版本：必须显式传入语言。
 // 缺 key 时返回 key 本身（与渲染端一致），调用方应在 dev 模式做兜底告警。
-export function translate(key: string, lang: Language): string {
+export function translate(
+  key: TranslationKey,
+  lang: Language,
+  params?: Record<string, string | number>
+): string {
   const keys = key.split('.')
   let value: unknown = lang === 'en' ? en : zhCN
 
@@ -29,10 +33,14 @@ export function translate(key: string, lang: Language): string {
     }
   }
 
-  return typeof value === 'string' ? value : key
+  if (typeof value !== 'string') return key
+  if (!params) return value
+  return value.replace(/\{(\w+)\}/g, (match, name: string) =>
+    name in params ? String(params[name]) : match
+  )
 }
 
-export const zhCN: Translations = {
+export const zhCN = {
   common: {
     save: '保存',
     saveAs: '另存为',
@@ -56,7 +64,12 @@ export const zhCN: Translations = {
     ok: '确定',
     yes: '是',
     no: '否',
-    unsavedChanges: '未保存的更改'
+    unsavedChanges: '未保存的更改',
+    confirmAction: '确认操作',
+    insert: '插入',
+    reload: '重新加载',
+    keep: '保留',
+    notAvailable: '[不可用]'
   },
   sidebar: {
     fileExplorer: '文件浏览器',
@@ -94,7 +107,12 @@ documentOutline: '文档大纲',
     onlyMarkdownSupported: '当前仅支持编辑 Markdown (.md, .markdown) 文件',
     loadingImage: '正在加载图片...',
     failedToLoadImage: '无法加载图片',
-    placeholder: '开始输入，或按 / 唤起命令菜单'
+    placeholder: '开始输入，或按 / 唤起命令菜单',
+    largeFileSwitched: '文件较大（约 {size} MB），已自动切换到源码模式以保证流畅',
+    escExitImmersive: '按 Esc 退出沉浸模式',
+    zoomOut: '缩小',
+    zoomIn: '放大',
+    resetZoom: '重置缩放'
   },
   tabs: {
     untitled: '未命名',
@@ -107,13 +125,30 @@ documentOutline: '文档大纲',
     showInFolder: '在文件夹中显示',
     detachToNewWindow: '分离到新窗口',
     releaseToMerge: '释放以合并到其他窗口',
-    releaseToNewWindow: '释放以创建新窗口'
+    releaseToNewWindow: '释放以创建新窗口',
+    unsavedTitle: '未保存的更改',
+    unsavedUntitled: '"{title}" 还没有保存到文件，关闭后内容会丢失。确定要关闭吗？',
+    unsavedFile: '文件 "{title}" 有未保存的更改。',
+    unsavedOthers: '有 {count} 个标签存在未保存的更改。',
+    unsavedSome: '有些文件有未保存的更改。',
+    saveAndClose: '保存并关闭',
+    saveAllAndClose: '全部保存并关闭',
+    dontSave: '不保存',
+    saveFailed: '保存「{title}」失败，标签未关闭',
+    saveFailedStopped: '保存「{title}」失败，已停止关闭',
+    detachFailed: '分离标签页失败，请重试',
+    electronOnly: '此功能仅在 Electron 环境下可用'
   },
   statusBar: {
     switchTheme: '切换主题',
     renderTextCount: '渲染后纯文本字符数',
     toggleSidebar: '切换侧边栏',
-    wordCountDisplay: '字数统计显示'
+    wordCountDisplay: '字数统计显示',
+    zoomLevel: '缩放级别',
+    zoomOut: '缩小',
+    zoomReset: '点击重置为 100%',
+    zoomIn: '放大',
+    largeFileLocked: '文件过大，已锁定为源码模式以保证流畅'
   },
   search: {
     searchPlaceholder: '搜索...',
@@ -131,7 +166,10 @@ documentOutline: '文档大纲',
     replace: '替换',
     matchCount: '处匹配',
     invalidRegex: '无效的正则表达式',
-    matchEmpty: '正则表达式匹配空字符串'
+    matchEmpty: '正则表达式匹配空字符串',
+    linkToCurrentFile: '在当前文件中查找',
+    summary: '{files} 个文件，{matches} 处匹配',
+    replaced: '已替换 {count} 处匹配'
   },
   settings: {
     general: '通用',
@@ -169,7 +207,90 @@ documentOutline: '文档大纲',
     devToolsOnStartup: '启动时打开开发者工具',
     showTabBar: '显示标签栏',
     openInNewWindow: '在新窗口中打开文件',
-    openFolderInNewWindow: '在新窗口中打开文件夹'
+    openFolderInNewWindow: '在新窗口中打开文件夹',
+    startupBehavior: '启动行为',
+    enableAutoSave: '启用自动保存',
+    interfaceElements: '界面元素',
+    wysiwygFont: '字体（所见即所得视图）',
+    sourceFont: '字体（源码模式）',
+    lineHeight: '行高',
+    wysiwygHint: '影响 Markdown 正文、标题、列表、引用和内嵌代码块。',
+    sourceHint: '影响 Markdown 源码模式、分屏源码侧和纯文本编辑器。',
+    restoreDefaults: '恢复默认',
+    zoom: '缩放',
+    interfaceZoom: '界面缩放',
+    lineEnding: '行尾符',
+    defaultLineEnding: '默认行尾符',
+    imageInsertion: '图片插入',
+    targetPath: '目标路径',
+    pathHelp: '设置图片保存位置。支持路径变量，留空则使用默认路径（./）。',
+    availableVariables: '可用变量：',
+    filenameVar: '当前文档名（无扩展名）',
+    filedirVar: '当前文档目录名',
+    dateVar: '当前日期（格式：20260913）',
+    timeVar: '当前时间（格式：143025）',
+    datetimeVar: '日期时间组合',
+    examples: '示例：',
+    exampleSameDir: '保存到文档同级目录',
+    exampleAssets: '文档专属 assets 文件夹',
+    exampleDate: '按日期分组的图片文件夹',
+    keyboard: '快捷键',
+    openKeyboardSettings: '打开快捷键设置',
+    developerTools: '开发工具'
+  },
+  commandPalette: {
+    placeholder: '输入命令名称或快捷键搜索...',
+    noResults: '没有找到匹配的命令',
+    navHint: '↑↓ 导航',
+    enterHint: 'Enter 执行',
+    escHint: 'Esc 关闭'
+  },
+  explorer: {
+    namePlaceholder: '输入名称...',
+    copyPath: '复制路径',
+    showInExplorer: '在系统文件管理器中显示',
+    moveTo: '移动到...',
+    copyTo: '复制到...',
+    moveFailed: '移动失败，目标文件夹里可能已有同名文件',
+    copyFailed: '复制失败，目标文件夹里可能已有同名文件',
+    openFolderFirstFolder: '请先打开一个文件夹，再新建文件夹',
+    openFolderFirstFile: '请先打开一个文件夹，再新建文件',
+    noTargetDir: '没有可用的目标目录，请先打开一个文件夹',
+    newFolderFailed: '新建文件夹失败，可能已存在同名项',
+    newFileFailed: '新建文件失败，可能已存在同名文件',
+    renameFailed: '重命名失败，可能已存在同名项',
+    deleteFolderConfirm: '删除文件夹「{name}」？',
+    deleteFileConfirm: '删除文件「{name}」？',
+    deletedWarning: '「{title}」已被删除。标签内容仍可保存，保存后会重新创建文件。'
+  },
+  keyboardSettings: {
+    title: '快捷键设置',
+    unassigned: '无',
+    resetTitle: '重置快捷键',
+    resetMessage: '确定要重置所有快捷键为默认值吗？',
+    reset: '重置',
+    importSuccess: '导入成功！',
+    importFailed: '导入失败：文件格式不正确',
+    resetAll: '重置全部',
+    export: '导出',
+    import: '导入',
+    save: '保存',
+    pressKeys: '按键中...',
+    resetToDefault: '重置为默认',
+    searchPlaceholder: '搜索快捷键...'
+  },
+  shortcuts: {
+    title: '快捷键列表',
+    press: '按',
+    toOpenPalette: '打开命令面板'
+  },
+  welcome: {
+    title: '欢迎使用顾念笔记',
+    subtitle: '一个简洁而强大的 Markdown 编辑器',
+    missingTitle: '文件已不存在',
+    missingBadge: '已失效',
+    noRecent: '暂无最近文件',
+    clearMissing: '清除失效记录'
   },
   contextMenu: {
     moveToTrash: '移动到回收站',
@@ -178,6 +299,168 @@ documentOutline: '文档大纲',
     showInExplorer: '在文件夹中显示'
   },
   // 顶级菜单类别名（MenuBar 顶栏 + 命令面板 + 快捷键对话框 + 键盘设置共用）
+  app: {
+    windowTitle: '顾念笔记 - Alhagi',
+    windowTitleWithFile: '{dirty}{title} - 顾念笔记 Alhagi',
+    dirtyQuoted: '「{title}」',
+    dirtySeparator: '、',
+    dirtyMore: ' 等 {count} 个文件',
+    dirtyMessage: '{names}{suffix} 有未保存的更改。',
+    saveFailedWindow: '保存「{title}」失败，未关闭窗口'
+  },
+  screenshot: {
+    title: '截图完成！选择操作',
+    copyToClipboard: '复制到剪贴板',
+    download: '下载到本地',
+    copied: '已复制到剪贴板'
+  },
+  externalFile: {
+    deletedWarning: '文件「{title}」已被外部删除。\n标签内容仍可保存，会重新创建文件。',
+    title: '外部文件变更',
+    modifiedDirty: '文件「{title}」已被外部修改，但当前标签有未保存的更改。\n\n点击「重新加载」从磁盘重新加载（丢弃当前修改）；点击「保留」保留当前修改。',
+    modifiedClean: '文件「{title}」已被外部修改。\n\n点击「重新加载」从磁盘重新加载；点击「保留」保留当前内容。'
+  },
+  export: {
+    failed: '导出失败',
+    exported: '已导出：{path}',
+    pdfUnsupported: '当前环境不支持 PDF 导出',
+    pdfFailed: 'PDF 导出失败',
+    chooseFormat: '选择导出格式'
+  },
+  link: {
+    title: '插入链接'
+  },
+  about: {
+    title: '关于 顾念笔记',
+    message: '顾念笔记 (Alhagi) v1.0.0',
+    detail: '基于 Milkdown 的现代化 Markdown 编辑器'
+  },
+  dialogs: {
+    allFiles: '所有文件',
+    plainText: '纯文本'
+  },
+  crash: {
+    rendererTitle: '渲染进程已停止',
+    rendererMessage: '窗口的渲染进程意外结束，是否重新加载？',
+    reload: '重新加载',
+    closeWindow: '关闭窗口',
+    keep: '保持现状',
+    mainTitle: '主进程异常 - {reason}',
+    uncaught: '发生未捕获的异常',
+    copyError: '复制错误信息',
+    quit: '退出',
+    ignore: '忽略'
+  },
+  errors: {
+    fileNotFound: '文件未找到',
+    fileReadError: '文件读取失败',
+    fileWriteError: '文件写入失败',
+    fileSaveError: '文件保存失败',
+    fileDeleteError: '文件删除失败',
+    fileRenameError: '文件重命名失败',
+    editorInitError: '编辑器初始化失败',
+    editorDestroyError: '编辑器销毁失败',
+    editorContentError: '编辑器内容错误',
+    editorSelectionError: '编辑器选择错误',
+    tabCreateError: '创建标签页失败',
+    tabCloseError: '关闭标签页失败',
+    tabSwitchError: '切换标签页失败',
+    tabSaveError: '保存标签页失败',
+    windowCreateError: '创建窗口失败',
+    windowCloseError: '关闭窗口失败',
+    windowStateError: '窗口状态错误',
+    autosaveError: '自动保存失败',
+    autosaveTimeout: '自动保存超时',
+    unknownError: '未知错误',
+    validationError: '验证失败',
+    permissionError: '权限错误',
+    targetExists: '目标已存在：{path}'
+  },
+  commandDescriptions: {
+    file: {
+      new: '创建新文件',
+      newWindow: '创建新的应用窗口',
+      open: '打开文件',
+      openFolder: '打开文件夹',
+      save: '保存文件',
+      saveAs: '另存为新文件',
+      close: '关闭当前文件',
+    },
+    edit: {
+      undo: '撤销上次操作',
+      redo: '重做上次撤销',
+      redoAlt: '重做上次撤销 (alias)',
+      cut: '剪切选中文本',
+      copy: '复制选中文本',
+      paste: '粘贴剪贴板内容',
+      selectAll: '全选文本',
+      find: '查找文本',
+      replace: '查找并替换',
+    },
+    format: {
+      bold: '切换粗体',
+      italic: '切换斜体',
+      strikethrough: '切换删除线',
+      code: '切换行内代码',
+      link: '插入链接',
+      image: '插入图片',
+      highlight: '文本高亮',
+    },
+    paragraph: {
+      heading1: '切换为一级标题',
+      heading2: '切换为二级标题',
+      heading3: '切换为三级标题',
+      paragraph: '切换为段落',
+      quote: '切换引用块',
+      bulletList: '切换无序列表',
+      orderedList: '切换有序列表',
+      taskList: '切换任务列表',
+      codeBlock: '插入代码块',
+      mathBlock: '插入数学公式块',
+      horizontalRule: '插入分割线',
+    },
+    table: {
+      insert: '插入新表格',
+      insertRowAbove: '在当前行上方插入行',
+      insertRowBelow: '在当前行下方插入行',
+      insertColumnLeft: '在当前列左侧插入列',
+      insertColumnRight: '在当前列右侧插入列',
+      deleteRow: '删除当前行',
+      deleteColumn: '删除当前列',
+    },
+    view: {
+      toggleSidebar: '显示/隐藏侧边栏',
+      toggleTabBar: '显示/隐藏标签栏',
+      toggleStatusBar: '显示/隐藏状态栏',
+      toggleSourceMode: '切换源码/WYSIWYG模式',
+      wysiwygMode: '切换到WYSIWYG模式',
+      splitMode: '切换到分屏模式',
+      toggleTheme: '切换亮色/暗色主题',
+      zoomIn: '放大编辑器',
+      zoomOut: '缩小编辑器',
+      resetZoom: '重置编辑器缩放',
+      devTools: '打开/关闭开发者工具',
+      fullscreen: '切换全屏',
+      stickyNoteMode: '切换悬浮便签模式',
+      immersiveMode: '切换沉浸式写作模式',
+      focusMode: '切换专注模式',
+      typewriterMode: '切换打字机模式',
+      nextTab: '切换到下一个标签页',
+      prevTab: '切换到上一个标签页',
+    },
+    tools: {
+      preferences: '打开设置',
+      export: '导出文件',
+      exportHTML: '导出为HTML文件',
+      exportPDF: '导出为PDF文件',
+      captureScreen: '截取屏幕',
+    },
+    help: {
+      shortcuts: '查看所有快捷键',
+      commandPalette: '打开命令面板',
+      about: '关于顾念笔记',
+    },
+  },
   menu: {
     category: {
       file: '文件',
@@ -283,14 +566,33 @@ documentOutline: '文档大纲',
       about: '关于',
     }
   }
+} as const
+
+/**
+ * 从中文源字典递归推导英文/其它语言必须提供的结构：
+ * 叶子必须是 string，对象必须同构。英文字典少了任何键、多了任何键都会在
+ * 编译期报错，避免线上回退成键名（历史 bug：statusBar.zoomLevel、
+ * documentOutline、common.file/folder 缺失）。
+ */
+type TranslationShape<T> = {
+  -readonly [K in keyof T]: T[K] extends string ? string : TranslationShape<T[K]>
 }
 
-export const en: Translations = {
+/** 由源字典结构推导的全部合法翻译键（如 'settings.fontSize'）。 */
+type LeafPaths<T> = {
+  [K in keyof T & string]: T[K] extends string ? K : `${K}.${LeafPaths<T[K]>}`
+}[keyof T & string]
+
+export type TranslationKey = LeafPaths<typeof zhCN>
+
+export const en: TranslationShape<typeof zhCN> = {
   common: {
     save: 'Save',
     saveAs: 'Save As',
     newFile: 'New File',
     newFolder: 'New Folder',
+    file: 'File',
+    folder: 'Folder',
     openFile: 'Open File',
     openFolder: 'Open Folder',
     close: 'Close',
@@ -307,7 +609,12 @@ export const en: Translations = {
     ok: 'OK',
     yes: 'Yes',
     no: 'No',
-    unsavedChanges: 'Unsaved changes'
+    unsavedChanges: 'Unsaved changes',
+    confirmAction: 'Confirm',
+    insert: 'Insert',
+    reload: 'Reload',
+    keep: 'Keep',
+    notAvailable: '[Unavailable]'
   },
   sidebar: {
     fileExplorer: 'File Explorer',
@@ -345,7 +652,12 @@ documentOutline: 'Document Outline',
     onlyMarkdownSupported: 'Currently only Markdown (.md, .markdown) files are supported for editing',
     loadingImage: 'Loading image...',
     failedToLoadImage: 'Failed to load image',
-    placeholder: 'Start typing, or press / for the command menu'
+    placeholder: 'Start typing, or press / for the command menu',
+    largeFileSwitched: 'The file is large (~{size} MB); switched to source mode for performance',
+    escExitImmersive: 'Press Esc to exit immersive mode',
+    zoomOut: 'Zoom Out',
+    zoomIn: 'Zoom In',
+    resetZoom: 'Reset Zoom'
   },
   tabs: {
     untitled: 'Untitled',
@@ -358,13 +670,30 @@ documentOutline: 'Document Outline',
     showInFolder: 'Show in Folder',
     detachToNewWindow: 'Detach to New Window',
     releaseToMerge: 'Release to merge to other window',
-    releaseToNewWindow: 'Release to create new window'
+    releaseToNewWindow: 'Release to create new window',
+    unsavedTitle: 'Unsaved Changes',
+    unsavedUntitled: '"{title}" has not been saved to a file. Closing it will lose the content. Close anyway?',
+    unsavedFile: 'The file "{title}" has unsaved changes.',
+    unsavedOthers: '{count} tabs have unsaved changes.',
+    unsavedSome: 'Some files have unsaved changes.',
+    saveAndClose: 'Save and Close',
+    saveAllAndClose: 'Save All and Close',
+    dontSave: "Don't Save",
+    saveFailed: 'Failed to save "{title}"; the tab was not closed',
+    saveFailedStopped: 'Failed to save "{title}"; closing was stopped',
+    detachFailed: 'Failed to detach the tab. Please try again.',
+    electronOnly: 'This feature is only available in Electron.'
   },
   statusBar: {
     switchTheme: 'Switch Theme',
     renderTextCount: 'Rendered plain text character count',
     toggleSidebar: 'Toggle Sidebar',
-    wordCountDisplay: 'Word Count Display'
+    wordCountDisplay: 'Word Count Display',
+    zoomLevel: 'Zoom Level',
+    zoomOut: 'Zoom Out',
+    zoomReset: 'Click to reset to 100%',
+    zoomIn: 'Zoom In',
+    largeFileLocked: 'File is too large; locked to source mode for performance'
   },
   search: {
     searchPlaceholder: 'Search...',
@@ -382,7 +711,10 @@ documentOutline: 'Document Outline',
     replace: 'Replace',
     matchCount: 'matches',
     invalidRegex: 'Invalid regular expression',
-    matchEmpty: 'RegExp matches empty string'
+    matchEmpty: 'RegExp matches empty string',
+    linkToCurrentFile: 'Search in Current File',
+    summary: '{files} files, {matches} matches',
+    replaced: 'Replaced {count} matches'
   },
   settings: {
     general: 'General',
@@ -420,7 +752,90 @@ documentOutline: 'Document Outline',
     devToolsOnStartup: 'Open Dev Tools on Startup',
     showTabBar: 'Show Tab Bar',
     openInNewWindow: 'Open File in New Window',
-    openFolderInNewWindow: 'Open Folder in New Window'
+    openFolderInNewWindow: 'Open Folder in New Window',
+    startupBehavior: 'Startup Behavior',
+    enableAutoSave: 'Enable Auto Save',
+    interfaceElements: 'Interface Elements',
+    wysiwygFont: 'Font (WYSIWYG View)',
+    sourceFont: 'Font (Source Mode)',
+    lineHeight: 'Line Height',
+    wysiwygHint: 'Affects Markdown body text, headings, lists, blockquotes, and inline code blocks.',
+    sourceHint: 'Affects Markdown source mode, the source pane in split view, and plain text editor.',
+    restoreDefaults: 'Restore Defaults',
+    zoom: 'Zoom',
+    interfaceZoom: 'Interface Zoom',
+    lineEnding: 'Line Ending',
+    defaultLineEnding: 'Default Line Ending',
+    imageInsertion: 'Image Insertion',
+    targetPath: 'Target Path',
+    pathHelp: 'Set where images are saved. Path variables are supported; leave empty to use the default path (./).',
+    availableVariables: 'Available variables:',
+    filenameVar: 'current document name (without extension)',
+    filedirVar: 'current document directory name',
+    dateVar: 'current date (format: 20260913)',
+    timeVar: 'current time (format: 143025)',
+    datetimeVar: 'date-time combination',
+    examples: 'Examples:',
+    exampleSameDir: 'save to the document directory',
+    exampleAssets: 'document-specific assets folder',
+    exampleDate: 'images grouped by date',
+    keyboard: 'Keyboard Shortcuts',
+    openKeyboardSettings: 'Open Keyboard Settings',
+    developerTools: 'Developer Tools'
+  },
+  commandPalette: {
+    placeholder: 'Type a command name or shortcut to search...',
+    noResults: 'No matching commands',
+    navHint: '↑↓ Navigate',
+    enterHint: 'Enter Run',
+    escHint: 'Esc Close'
+  },
+  explorer: {
+    namePlaceholder: 'Enter a name...',
+    copyPath: 'Copy Path',
+    showInExplorer: 'Show in System File Manager',
+    moveTo: 'Move To...',
+    copyTo: 'Copy To...',
+    moveFailed: 'Move failed; a file with the same name may already exist in the target folder',
+    copyFailed: 'Copy failed; a file with the same name may already exist in the target folder',
+    openFolderFirstFolder: 'Open a folder before creating a folder',
+    openFolderFirstFile: 'Open a folder before creating a file',
+    noTargetDir: 'No target folder available. Open a folder first',
+    newFolderFailed: 'Failed to create folder; an item with the same name may exist',
+    newFileFailed: 'Failed to create file; a file with the same name may exist',
+    renameFailed: 'Rename failed; an item with the same name may exist',
+    deleteFolderConfirm: 'Delete folder "{name}"?',
+    deleteFileConfirm: 'Delete file "{name}"?',
+    deletedWarning: '"{title}" was deleted. The tab content can still be saved and will recreate the file.'
+  },
+  keyboardSettings: {
+    title: 'Keyboard Shortcuts',
+    unassigned: 'None',
+    resetTitle: 'Reset Shortcuts',
+    resetMessage: 'Reset all shortcuts to their defaults?',
+    reset: 'Reset',
+    importSuccess: 'Imported successfully!',
+    importFailed: 'Import failed: invalid file format',
+    resetAll: 'Reset All',
+    export: 'Export',
+    import: 'Import',
+    save: 'Save',
+    pressKeys: 'Press keys...',
+    resetToDefault: 'Reset to Default',
+    searchPlaceholder: 'Search shortcuts...'
+  },
+  shortcuts: {
+    title: 'Keyboard Shortcuts',
+    press: 'Press',
+    toOpenPalette: 'to open the command palette'
+  },
+  welcome: {
+    title: 'Welcome to Alhagi',
+    subtitle: 'A simple yet powerful Markdown editor',
+    missingTitle: 'File no longer exists',
+    missingBadge: 'Missing',
+    noRecent: 'No recent files',
+    clearMissing: 'Clear missing entries'
   },
   contextMenu: {
     moveToTrash: 'Move to Trash',
@@ -429,6 +844,168 @@ documentOutline: 'Document Outline',
     showInExplorer: 'Show in Explorer'
   },
   // 顶级菜单类别名（MenuBar 顶栏 + 命令面板 + 快捷键对话框 + 键盘设置共用）
+  app: {
+    windowTitle: 'Alhagi',
+    windowTitleWithFile: '{dirty}{title} - Alhagi',
+    dirtyQuoted: '"{title}"',
+    dirtySeparator: ', ',
+    dirtyMore: ' and {count} more files',
+    dirtyMessage: '{names}{suffix} have unsaved changes.',
+    saveFailedWindow: 'Failed to save "{title}"; the window was not closed'
+  },
+  screenshot: {
+    title: 'Screenshot captured! Choose an action',
+    copyToClipboard: 'Copy to Clipboard',
+    download: 'Download',
+    copied: 'Copied to clipboard'
+  },
+  externalFile: {
+    deletedWarning: 'The file "{title}" was deleted externally.\nThe tab content can still be saved and will recreate the file.',
+    title: 'External File Changed',
+    modifiedDirty: 'The file "{title}" was modified externally, but this tab has unsaved changes.\n\nClick "Reload" to reload from disk (discarding current changes), or "Keep" to keep the current changes.',
+    modifiedClean: 'The file "{title}" was modified externally.\n\nClick "Reload" to reload from disk, or "Keep" to keep the current content.'
+  },
+  export: {
+    failed: 'Export failed',
+    exported: 'Exported: {path}',
+    pdfUnsupported: 'PDF export is not supported in this environment',
+    pdfFailed: 'PDF export failed',
+    chooseFormat: 'Choose Export Format'
+  },
+  link: {
+    title: 'Insert Link'
+  },
+  about: {
+    title: 'About Alhagi',
+    message: 'Alhagi v1.0.0',
+    detail: 'A modern Markdown editor built on Milkdown'
+  },
+  dialogs: {
+    allFiles: 'All Files',
+    plainText: 'Plain Text'
+  },
+  crash: {
+    rendererTitle: 'Renderer Process Stopped',
+    rendererMessage: 'The window\'s renderer process ended unexpectedly. Reload?',
+    reload: 'Reload',
+    closeWindow: 'Close Window',
+    keep: 'Leave As Is',
+    mainTitle: 'Main Process Error - {reason}',
+    uncaught: 'An uncaught exception occurred',
+    copyError: 'Copy Error Info',
+    quit: 'Quit',
+    ignore: 'Ignore'
+  },
+  errors: {
+    fileNotFound: 'File not found',
+    fileReadError: 'Failed to read file',
+    fileWriteError: 'Failed to write file',
+    fileSaveError: 'Failed to save file',
+    fileDeleteError: 'Failed to delete file',
+    fileRenameError: 'Failed to rename file',
+    editorInitError: 'Failed to initialize editor',
+    editorDestroyError: 'Failed to destroy editor',
+    editorContentError: 'Editor content error',
+    editorSelectionError: 'Editor selection error',
+    tabCreateError: 'Failed to create tab',
+    tabCloseError: 'Failed to close tab',
+    tabSwitchError: 'Failed to switch tab',
+    tabSaveError: 'Failed to save tab',
+    windowCreateError: 'Failed to create window',
+    windowCloseError: 'Failed to close window',
+    windowStateError: 'Window state error',
+    autosaveError: 'Auto save failed',
+    autosaveTimeout: 'Auto save timed out',
+    unknownError: 'Unknown error',
+    validationError: 'Validation failed',
+    permissionError: 'Permission error',
+    targetExists: 'Target already exists: {path}'
+  },
+  commandDescriptions: {
+    file: {
+      new: 'Create a new file',
+      newWindow: 'Create a new application window',
+      open: 'Open a file',
+      openFolder: 'Open a folder',
+      save: 'Save the file',
+      saveAs: 'Save as a new file',
+      close: 'Close the current file',
+    },
+    edit: {
+      undo: 'Undo the last action',
+      redo: 'Redo the last undone action',
+      redoAlt: 'Redo the last undone action (alias)',
+      cut: 'Cut the selected text',
+      copy: 'Copy the selected text',
+      paste: 'Paste clipboard content',
+      selectAll: 'Select all text',
+      find: 'Find text',
+      replace: 'Find and replace',
+    },
+    format: {
+      bold: 'Toggle bold',
+      italic: 'Toggle italic',
+      strikethrough: 'Toggle strikethrough',
+      code: 'Toggle inline code',
+      link: 'Insert link',
+      image: 'Insert image',
+      highlight: 'Highlight text',
+    },
+    paragraph: {
+      heading1: 'Convert to Heading 1',
+      heading2: 'Convert to Heading 2',
+      heading3: 'Convert to Heading 3',
+      paragraph: 'Convert to paragraph',
+      quote: 'Toggle blockquote',
+      bulletList: 'Toggle bullet list',
+      orderedList: 'Toggle ordered list',
+      taskList: 'Toggle task list',
+      codeBlock: 'Insert code block',
+      mathBlock: 'Insert math block',
+      horizontalRule: 'Insert horizontal rule',
+    },
+    table: {
+      insert: 'Insert a new table',
+      insertRowAbove: 'Insert row above current row',
+      insertRowBelow: 'Insert row below current row',
+      insertColumnLeft: 'Insert column left of current column',
+      insertColumnRight: 'Insert column right of current column',
+      deleteRow: 'Delete current row',
+      deleteColumn: 'Delete current column',
+    },
+    view: {
+      toggleSidebar: 'Show/hide sidebar',
+      toggleTabBar: 'Show/hide tab bar',
+      toggleStatusBar: 'Show/hide status bar',
+      toggleSourceMode: 'Toggle source/WYSIWYG mode',
+      wysiwygMode: 'Switch to WYSIWYG mode',
+      splitMode: 'Switch to split mode',
+      toggleTheme: 'Toggle light/dark theme',
+      zoomIn: 'Zoom in editor',
+      zoomOut: 'Zoom out editor',
+      resetZoom: 'Reset editor zoom',
+      devTools: 'Toggle developer tools',
+      fullscreen: 'Toggle fullscreen',
+      stickyNoteMode: 'Toggle floating sticky note mode',
+      immersiveMode: 'Toggle immersive writing mode',
+      focusMode: 'Toggle focus mode',
+      typewriterMode: 'Toggle typewriter mode',
+      nextTab: 'Switch to next tab',
+      prevTab: 'Switch to previous tab',
+    },
+    tools: {
+      preferences: 'Open settings',
+      export: 'Export file',
+      exportHTML: 'Export as HTML',
+      exportPDF: 'Export as PDF',
+      captureScreen: 'Capture screen',
+    },
+    help: {
+      shortcuts: 'View all keyboard shortcuts',
+      commandPalette: 'Open command palette',
+      about: 'About Alhagi',
+    },
+  },
   menu: {
     category: {
       file: 'File',

@@ -102,7 +102,7 @@
         :class="{ active: searchScope === scope.id }"
         @click="setSearchScope(scope.id)"
       >
-        {{ scope.label }}
+        {{ t(scope.labelKey) }}
       </button>
     </div>
     <div class="search-results">
@@ -129,7 +129,7 @@
         class="results-list"
       >
         <div class="results-count">
-          {{ results.length }} 个文件，{{ totalMatches }} 处匹配
+          {{ t('search.summary', { files: results.length, matches: totalMatches }) }}
         </div>
         <div
           v-for="result in results"
@@ -171,6 +171,7 @@
 import { watch } from 'vue'
 import { useWorkspaceSearch } from '@/composables/useWorkspaceSearch'
 import { t } from '@/services/i18n'
+import type { TranslationKey } from '@electron-protocol/i18n/dictionaries'
 
 const {
   searchQuery,
@@ -192,10 +193,11 @@ const {
   linkToCurrentFile
 } = useWorkspaceSearch()
 
-const searchScopes = [
-  { id: 'file' as const, label: t('sidebar.currentFile') },
-  { id: 'folder' as const, label: t('sidebar.currentFolder') },
-  { id: 'all' as const, label: t('sidebar.allTabs') }
+// 存 i18n key 而非翻译结果：语言切换后模板里的 t() 会重新求值。
+const searchScopes: { id: 'file' | 'folder' | 'all'; labelKey: TranslationKey }[] = [
+  { id: 'file', labelKey: 'sidebar.currentFile' },
+  { id: 'folder', labelKey: 'sidebar.currentFolder' },
+  { id: 'all', labelKey: 'sidebar.allTabs' }
 ]
 
 // 监听搜索条件变化，更新编辑器高亮

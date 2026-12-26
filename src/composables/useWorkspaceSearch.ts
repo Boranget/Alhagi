@@ -10,6 +10,7 @@ import { eventBus as defaultEventBus, AppEvents } from '@/events/eventBus'
 import type { IEventBus } from '@core/domain/ports/gateways/IEventBus'
 import { useToast } from './useToast'
 import { useTabService } from '@/services/tabService'
+import { t } from '@/services/i18n'
 import { CrepeSearchService } from '@/services/search/CrepeSearchService'
 import { getEditorServiceGateway } from '@adapters/gateways/EditorServiceGateway'
 import type { SearchService } from '@/services/search/types'
@@ -500,7 +501,7 @@ export function useWorkspaceSearch(bus?: IEventBus) {
         replaceCount += matches.length
       }
     })
-    if (replaceCount > 0) toast.success(`已替换 ${replaceCount} 处匹配`)
+    if (replaceCount > 0) toast.success(t('search.replaced', { count: replaceCount }))
     performSearch()
   }
 
@@ -521,7 +522,7 @@ export function useWorkspaceSearch(bus?: IEventBus) {
         replaceCount += matches.length
       }
     })
-    if (replaceCount > 0) toast.success(`已替换 ${replaceCount} 处匹配`)
+    if (replaceCount > 0) toast.success(t('search.replaced', { count: replaceCount }))
     performSearch()
   }
 

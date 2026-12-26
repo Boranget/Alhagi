@@ -6,17 +6,17 @@
 // 此文件只持有：currentLanguage 响应式 ref、t()/tComputed()/setLanguage 等
 // Vue 模板友好的包装。
 
-export type { Language, Translations } from '@electron-protocol/i18n/dictionaries'
-import type { Language, Translations } from '@electron-protocol/i18n/dictionaries'
+export type { Language, Translations, TranslationKey } from '@electron-protocol/i18n/dictionaries'
+import type { Language, TranslationKey } from '@electron-protocol/i18n/dictionaries'
 import { zhCN, en } from '@electron-protocol/i18n/dictionaries'
 
 
 import { ref, computed, type Ref, type ComputedRef } from 'vue'
 
-const translations: Record<Language, Translations> = {
+const translations = {
   'zh-CN': zhCN,
   'en': en
-}
+} as const
 
 // 响应式当前语言：被 t() 读取，模板中调用 t() 会建立追踪，语言切换时模板自动重渲染
 const currentLanguage: Ref<Language> = ref('zh-CN')
@@ -42,7 +42,7 @@ export function getLanguage(): Language {
  * 因为读取了响应式的 `currentLanguage.value`，会自动建立依赖追踪，
  * 切换语言时所有调用 t() 的位置会重新求值。
  */
-export function t(key: string): string {
+export function t(key: TranslationKey, params?: Record<string, string | number>): string {
   const keys = key.split('.')
   let value: unknown = translations[currentLanguage.value]
 
@@ -54,14 +54,18 @@ export function t(key: string): string {
     }
   }
 
-  return typeof value === 'string' ? value : key
+  if (typeof value !== 'string') return key
+  if (!params) return value
+  return value.replace(/\{(\w+)\}/g, (match, name: string) =>
+    name in params ? String(params[name]) : match
+  )
 }
 
 /**
  * 返回一个 computed 翻译，适合非模板场景下需要"语言变更自动更新"时使用。
  * 例如 watch(tComputed('common.save'), val => ...).
  */
-export function tComputed(key: string): ComputedRef<string> {
+export function tComputed(key: TranslationKey): ComputedRef<string> {
   return computed(() => t(key))
 }
 

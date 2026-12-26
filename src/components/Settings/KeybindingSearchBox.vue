@@ -3,7 +3,7 @@
     <input
       :value="modelValue"
       type="text"
-      placeholder="搜索快捷键..."
+      :placeholder="t('keyboardSettings.searchPlaceholder')"
       class="search-input"
       @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
     >
@@ -11,6 +11,7 @@
 </template>
 
 <script setup lang="ts">
+import { t } from '@/services/i18n'
 defineProps<{
   modelValue: string
 }>()

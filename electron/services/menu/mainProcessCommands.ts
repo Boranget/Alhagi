@@ -16,10 +16,13 @@
 
 import { dialog } from 'electron'
 import type { WindowManager } from '../WindowManager'
+import { translate, type Language } from '../../../electron-protocol/i18n/dictionaries'
 
 export interface MainCommandContext {
   windowManager: WindowManager
   windowId?: number
+  /** 当前界面语言，用于主进程原生对话框文案 */
+  getLanguage: () => Language
 }
 
 export type MainCommandHandler = (ctx: MainCommandContext) => void
@@ -52,12 +55,13 @@ export const MAIN_PROCESS_COMMANDS: Record<string, MainCommandHandler> = {
     if (win) windowManager.setWindowMode(win.id, 'sticky')
   },
 
-  'help.about': () => {
+  'help.about': ({ getLanguage }) => {
+    const lang = getLanguage()
     dialog.showMessageBox({
       type: 'info',
-      title: '关于 顾念笔记',
-      message: '顾念笔记 (Alhagi) v1.0.0',
-      detail: '基于 Milkdown 的现代化 Markdown 编辑器',
+      title: translate('about.title', lang),
+      message: translate('about.message', lang),
+      detail: translate('about.detail', lang),
     })
   },
 }

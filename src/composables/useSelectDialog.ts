@@ -1,4 +1,5 @@
 import { reactive } from 'vue'
+import { t } from '@/services/i18n'
 import type { SelectOption } from '@/components/common/SelectDialog.vue'
 
 export interface SelectDialogOptions {
@@ -23,7 +24,7 @@ const state = reactive<SelectDialogState>({
   visible: false,
   title: '',
   options: [],
-  cancelText: '取消',
+  cancelText: t('common.cancel'),
 })
 
 const queue: SelectDialogRequest[] = []
@@ -32,7 +33,7 @@ let activeResolve: ((value: string | null) => void) | undefined
 function applyOptions(options: SelectDialogOptions): void {
   state.title = options.title
   state.options = options.options
-  state.cancelText = options.cancelText ?? '取消'
+  state.cancelText = options.cancelText ?? t('common.cancel')
 }
 
 function showNext(): void {

@@ -11,18 +11,18 @@
         v-if="isRecording"
         class="recording"
       >
-        按键中...
+        {{ t('keyboardSettings.pressKeys') }}
       </span>
       <span
         v-else
         class="key-display"
       >
-        {{ displayKey || '无' }}
+        {{ displayKey || t('keyboardSettings.unassigned') }}
       </span>
       <button
         v-if="isModified"
         class="reset-btn"
-        title="重置为默认"
+        :title="t('keyboardSettings.resetToDefault')"
         @click.stop="$emit('reset')"
       >
         ↩
@@ -32,6 +32,8 @@
 </template>
 
 <script setup lang="ts">
+import { t } from '@/services/i18n'
+
 defineProps<{
   description: string
   displayKey: string

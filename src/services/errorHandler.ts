@@ -3,6 +3,10 @@
  * 提供标准化的错误分类、报告和处理机制
  */
 
+import { t } from '@/services/i18n'
+import type { TranslationKey } from '@electron-protocol/i18n/dictionaries'
+
+
 export enum ErrorSeverity {
   INFO = 'info',
   WARNING = 'warning',
@@ -44,6 +48,35 @@ export enum ErrorCode {
   UNKNOWN_ERROR = 9001,
   VALIDATION_ERROR = 9002,
   PERMISSION_ERROR = 9003
+}
+
+/**
+ * 错误码 → i18n key。错误对象本身只存 code/message，展示时才翻译，
+ * 避免在业务层散落中文字符串。
+ */
+const ERROR_MESSAGE_KEYS: Record<ErrorCode, TranslationKey> = {
+  [ErrorCode.FILE_NOT_FOUND]: 'errors.fileNotFound',
+  [ErrorCode.FILE_READ_ERROR]: 'errors.fileReadError',
+  [ErrorCode.FILE_WRITE_ERROR]: 'errors.fileWriteError',
+  [ErrorCode.FILE_SAVE_ERROR]: 'errors.fileSaveError',
+  [ErrorCode.FILE_DELETE_ERROR]: 'errors.fileDeleteError',
+  [ErrorCode.FILE_RENAME_ERROR]: 'errors.fileRenameError',
+  [ErrorCode.EDITOR_INIT_ERROR]: 'errors.editorInitError',
+  [ErrorCode.EDITOR_DESTROY_ERROR]: 'errors.editorDestroyError',
+  [ErrorCode.EDITOR_CONTENT_ERROR]: 'errors.editorContentError',
+  [ErrorCode.EDITOR_SELECTION_ERROR]: 'errors.editorSelectionError',
+  [ErrorCode.TAB_CREATE_ERROR]: 'errors.tabCreateError',
+  [ErrorCode.TAB_CLOSE_ERROR]: 'errors.tabCloseError',
+  [ErrorCode.TAB_SWITCH_ERROR]: 'errors.tabSwitchError',
+  [ErrorCode.TAB_SAVE_ERROR]: 'errors.tabSaveError',
+  [ErrorCode.WINDOW_CREATE_ERROR]: 'errors.windowCreateError',
+  [ErrorCode.WINDOW_CLOSE_ERROR]: 'errors.windowCloseError',
+  [ErrorCode.WINDOW_STATE_ERROR]: 'errors.windowStateError',
+  [ErrorCode.AUTOSAVE_ERROR]: 'errors.autosaveError',
+  [ErrorCode.AUTOSAVE_TIMEOUT]: 'errors.autosaveTimeout',
+  [ErrorCode.UNKNOWN_ERROR]: 'errors.unknownError',
+  [ErrorCode.VALIDATION_ERROR]: 'errors.validationError',
+  [ErrorCode.PERMISSION_ERROR]: 'errors.permissionError'
 }
 
 export interface AppError {
@@ -265,32 +298,9 @@ export class ErrorManager {
    * 获取错误码对应的友好消息
    */
   static getErrorMessage(code: ErrorCode): string {
-    const messages: Record<ErrorCode, string> = {
-      [ErrorCode.FILE_NOT_FOUND]: '文件未找到',
-      [ErrorCode.FILE_READ_ERROR]: '文件读取失败',
-      [ErrorCode.FILE_WRITE_ERROR]: '文件写入失败',
-      [ErrorCode.FILE_SAVE_ERROR]: '文件保存失败',
-      [ErrorCode.FILE_DELETE_ERROR]: '文件删除失败',
-      [ErrorCode.FILE_RENAME_ERROR]: '文件重命名失败',
-      [ErrorCode.EDITOR_INIT_ERROR]: '编辑器初始化失败',
-      [ErrorCode.EDITOR_DESTROY_ERROR]: '编辑器销毁失败',
-      [ErrorCode.EDITOR_CONTENT_ERROR]: '编辑器内容错误',
-      [ErrorCode.EDITOR_SELECTION_ERROR]: '编辑器选择错误',
-      [ErrorCode.TAB_CREATE_ERROR]: '创建标签页失败',
-      [ErrorCode.TAB_CLOSE_ERROR]: '关闭标签页失败',
-      [ErrorCode.TAB_SWITCH_ERROR]: '切换标签页失败',
-      [ErrorCode.TAB_SAVE_ERROR]: '保存标签页失败',
-      [ErrorCode.WINDOW_CREATE_ERROR]: '创建窗口失败',
-      [ErrorCode.WINDOW_CLOSE_ERROR]: '关闭窗口失败',
-      [ErrorCode.WINDOW_STATE_ERROR]: '窗口状态错误',
-      [ErrorCode.AUTOSAVE_ERROR]: '自动保存失败',
-      [ErrorCode.AUTOSAVE_TIMEOUT]: '自动保存超时',
-      [ErrorCode.UNKNOWN_ERROR]: '未知错误',
-      [ErrorCode.VALIDATION_ERROR]: '验证失败',
-      [ErrorCode.PERMISSION_ERROR]: '权限错误'
-    }
-    return messages[code] || '未知错误'
+    return t(ERROR_MESSAGE_KEYS[code] ?? 'errors.unknownError')
   }
+
 }
 
 export const errorManager = new ErrorManager()

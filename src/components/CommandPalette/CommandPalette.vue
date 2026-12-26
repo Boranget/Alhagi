@@ -2,11 +2,11 @@
   <div
     v-if="visible"
     class="command-palette"
-    @keydown.escape="close"
+    @keydown.escape="close()"
   >
     <div
       class="command-palette-overlay"
-      @click="close"
+      @click="close()"
     />
     <div class="command-palette-container">
       <div class="command-palette-header">
@@ -14,7 +14,7 @@
           ref="searchInput"
           v-model="searchQuery"
           type="text"
-          placeholder="输入命令名称或快捷键搜索..."
+          :placeholder="t('commandPalette.placeholder')"
           class="command-palette-input"
           @keydown.enter.prevent="executeSelected"
           @keydown.down.prevent="selectNext"
@@ -54,13 +54,13 @@
           v-if="filteredCommands.length === 0"
           class="no-results"
         >
-          <p>没有找到匹配的命令</p>
+          <p>{{ t('commandPalette.noResults') }}</p>
         </div>
       </div>
       <div class="command-palette-footer">
-        <span class="hint">↑↓ 导航</span>
-        <span class="hint">Enter 执行</span>
-        <span class="hint">Esc 关闭</span>
+        <span class="hint">{{ t('commandPalette.navHint') }}</span>
+        <span class="hint">{{ t('commandPalette.enterHint') }}</span>
+        <span class="hint">{{ t('commandPalette.escHint') }}</span>
       </div>
     </div>
   </div>
@@ -109,7 +109,7 @@ const filteredCommands = computed(() => {
     // 否则用户用中文/英文输入框查不到任何命令
     const labelMatch = t(cmd.label).toLowerCase().includes(query)
     const idMatch = cmd.id.toLowerCase().includes(query)
-    const descMatch = cmd.description?.toLowerCase().includes(query)
+    const descMatch = cmd.description ? t(cmd.description).toLowerCase().includes(query) : false
     const shortcutMatch = getShortcut(cmd.id)?.toLowerCase().includes(query)
 
     return labelMatch || idMatch || descMatch || shortcutMatch
@@ -135,7 +135,7 @@ const filteredGroups = computed(() => {
 
 // 获取类别标签
 function getCategoryLabel(category: CommandCategory): string {
-  return t(CATEGORY_LABELS[category] || category)
+  return t(CATEGORY_LABELS[category])
 }
 
 // 获取快捷键
@@ -193,19 +193,23 @@ function executeSelected() {
 
 // 执行命令
 async function executeCommandHandler(commandId: string) {
-  const result = await executeCommand(commandId)
-  if (result.success) {
-    close()
-  }
+  // 先关闭面板再执行：导出等命令会打开 Input/Select/Confirm 对话框，
+  // 面板 overlay 的 z-index(9999) 高于对话框(1000)，若等执行结果再关，
+  // 对话框会被盖住且无法点击（用户只能看到卡住的面板）。
+  close(false)
+  await executeCommand(commandId)
 }
 
-// 关闭
-function close() {
+// 关闭。restoreFocus=false 用于「执行命令」路径：随后可能弹出对话框，
+// 由对话框自行管理焦点，避免这里把焦点抢回编辑器。
+function close(restoreFocus = true) {
   searchQuery.value = ''
   selectedId.value = ''
   emit('close')
-  // Esc 取消后焦点会落回 body，用户接着打字会被丢弃，把焦点还给编辑器。
-  requestAnimationFrame(() => getEditorServiceGateway().focus())
+  if (restoreFocus) {
+    // Esc 取消后焦点会落回 body，用户接着打字会被丢弃，把焦点还给编辑器。
+    requestAnimationFrame(() => getEditorServiceGateway().focus())
+  }
 }
 
 // 过滤结果变化后，选中项必须仍落在可见列表内。

@@ -11,8 +11,17 @@
 //      不打扰用户（系统繁忙时假阳性多）
 
 import { app, dialog, clipboard, BrowserWindow, type BrowserWindow as BrowserWindowType } from 'electron'
+import { translate, type Language } from '../../electron-protocol/i18n/dictionaries'
 
 let isShowingDialog = false
+
+// 主进程崩溃对话框语言：由 AppContext 在构造时注入偏好读取函数。
+// 在注入之前（例如 app ready 前的启动异常）回退中文。
+let getLanguage: () => Language = () => 'zh-CN'
+
+export function setCrashDialogLanguageProvider(provider: () => Language): void {
+  getLanguage = provider
+}
 
 /**
  * 安装主进程顶层异常 handler。在 app.whenReady() 之前调用，
@@ -45,10 +54,14 @@ export function attachRendererCrashHandler(win: BrowserWindowType): void {
     dialog
       .showMessageBox(win, {
         type: 'error',
-        title: '渲染进程已停止',
-        message: '窗口的渲染进程意外结束，是否重新加载？',
+        title: translate('crash.rendererTitle', getLanguage()),
+        message: translate('crash.rendererMessage', getLanguage()),
         detail: reasonText,
-        buttons: ['重新加载', '关闭窗口', '保持现状'],
+        buttons: [
+          translate('crash.reload', getLanguage()),
+          translate('crash.closeWindow', getLanguage()),
+          translate('crash.keep', getLanguage()),
+        ],
         defaultId: 0,
         cancelId: 2,
       })
@@ -91,10 +104,15 @@ function showFatalDialog(title: string, error: Error): void {
   dialog
     .showMessageBox({
       type: 'error',
-      title: `主进程异常 - ${title}`,
-      message: error.message || '发生未捕获的异常',
+      title: translate('crash.mainTitle', getLanguage(), { reason: title }),
+      message: error.message || translate('crash.uncaught', getLanguage()),
       detail,
-      buttons: ['复制错误信息', '重新加载', '退出', '忽略'],
+      buttons: [
+        translate('crash.copyError', getLanguage()),
+        translate('crash.reload', getLanguage()),
+        translate('crash.quit', getLanguage()),
+        translate('crash.ignore', getLanguage()),
+      ],
       defaultId: 1,
       cancelId: 3,
     })

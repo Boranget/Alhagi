@@ -26,6 +26,11 @@ export interface CreateTabOptions {
   filePath?: string
   content?: string
   title?: string
+  /**
+   * 未命名标签的显示基名（由 UI 层按当前语言传入）。
+   * 领域层只负责编号，不持有任何语言的显示文案。
+   */
+  untitledBase?: string
   viewMode?: ViewMode
   fileType?: FileType
   splitRatio?: number

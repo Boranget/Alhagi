@@ -203,14 +203,16 @@ import { useTabService } from '@/services/tabService'
 import { useConfirmDialog } from '@/composables/useConfirmDialog'
 import { useToast } from '@/composables/useToast'
 import { useTabActions } from '@/composables/useTabActions'
+import { useTabCloseGuard } from '@/composables/useTabCloseGuard'
 
 const tabsStore = useTabsStore()
 const { tabOrder, activeTabId, tabs } = storeToRefs(tabsStore)
 const mediator = getMediator()
 const tabService = useTabService()
-const { confirm, confirmWithExtra } = useConfirmDialog()
+const { confirmWithExtra } = useConfirmDialog()
 const toast = useToast()
 const { createTab, closeTab } = useTabActions()
+const { confirmCloseTab } = useTabCloseGuard()
 
 const {
   dragState,
@@ -271,40 +273,10 @@ function handleGlobalClick() {
   hideContextMenu()
 }
 
-function closeDirtyTab(tab: TabState): Promise<'confirm' | 'cancel' | 'extra'> {
-  // 有落盘路径才谈得上「保存并关闭」；未命名标签只能确认丢弃。
-  if (!tab.filePath) {
-    return confirm({
-      title: '未保存的更改',
-      message: `"${tab.title}" 还没有保存到文件，关闭后内容会丢失。确定要关闭吗？`,
-      confirmText: '关闭',
-      cancelText: '取消',
-      danger: true,
-    }).then(ok => (ok ? 'extra' : 'cancel') as 'extra' | 'cancel')
-  }
-  return confirmWithExtra({
-    title: '未保存的更改',
-    message: `文件 "${tab.title}" 有未保存的更改。`,
-    confirmText: '保存并关闭',
-    extraText: '不保存',
-    cancelText: '取消',
-    danger: true,
-  })
-}
-
 async function handleTabClose(tabId: string) {
   const tab = getTab(tabId)
-  if (tab?.isDirty) {
-    const action = await closeDirtyTab(tab)
-    if (action === 'cancel') return
-    if (action === 'confirm') {
-      const saved = await tabService.saveFile(tabId)
-      if (!saved) {
-        toast.error(`保存「${tab.title}」失败，标签未关闭`)
-        return
-      }
-    }
-  }
+  if (!tab) return
+  if (!(await confirmCloseTab(tab))) return
   await closeTab(tabId)
 }
 
@@ -343,11 +315,11 @@ async function closeOtherTabs() {
   if (dirtyOthers.length > 0) {
     // 一次问清"保存还是丢弃"，而不是逐个标签弹窗轰炸。
     const action = await confirmWithExtra({
-      title: '未保存的更改',
-      message: `有 ${dirtyOthers.length} 个标签存在未保存的更改。`,
-      confirmText: '全部保存并关闭',
-      extraText: '不保存',
-      cancelText: '取消',
+      title: t('tabs.unsavedTitle'),
+      message: t('tabs.unsavedOthers', { count: dirtyOthers.length }),
+      confirmText: t('tabs.saveAllAndClose'),
+      extraText: t('tabs.dontSave'),
+      cancelText: t('common.cancel'),
       danger: true,
     })
     if (action === 'cancel') {
@@ -358,7 +330,7 @@ async function closeOtherTabs() {
       for (const tab of dirtyOthers) {
         const saved = await tabService.saveFile(tab.id)
         if (!saved) {
-          toast.error(`保存「${tab.title}」失败，已停止关闭`)
+          toast.error(t('tabs.saveFailedStopped', { title: tab.title }))
           hideContextMenu()
           return
         }
@@ -394,11 +366,11 @@ async function closeAllTabs() {
 
   if (hasDirtyTab) {
     const action = await confirmWithExtra({
-      title: '未保存的更改',
-      message: '有些文件有未保存的更改。',
-      confirmText: '全部保存并关闭',
-      extraText: '不保存',
-      cancelText: '取消',
+      title: t('tabs.unsavedTitle'),
+      message: t('tabs.unsavedSome'),
+      confirmText: t('tabs.saveAllAndClose'),
+      extraText: t('tabs.dontSave'),
+      cancelText: t('common.cancel'),
       danger: true,
     })
     if (action === 'cancel') {
@@ -411,7 +383,7 @@ async function closeAllTabs() {
         if (!tab?.isDirty) continue
         const saved = await tabService.saveFile(tabId)
         if (!saved) {
-          toast.error(`保存「${tab.title}」失败，已停止关闭`)
+          toast.error(t('tabs.saveFailedStopped', { title: tab.title }))
           hideContextMenu()
           return
         }
@@ -458,10 +430,10 @@ async function detachTab() {
       await window.electronAPI.openNewWindow({ tabData: serializeTabForIPC(tab) })
       mediator.send({ type: TabCommands.REMOVE, payload: { tabId } })
     } catch (e) {
-      toast.error('分离标签页失败，请重试')
+      toast.error(t('tabs.detachFailed'))
     }
   } else {
-    toast.warning('此功能仅在 Electron 环境下可用')
+    toast.warning(t('tabs.electronOnly'))
   }
   
   hideContextMenu()

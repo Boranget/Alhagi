@@ -7,7 +7,7 @@
     >
       <div class="shortcuts-dialog">
         <div class="dialog-header">
-          <h2>快捷键列表</h2>
+          <h2>{{ t('shortcuts.title') }}</h2>
           <button
             class="close-button"
             @click="close"
@@ -49,7 +49,7 @@
           </div>
         </div>
         <div class="dialog-footer">
-          <span class="version">按 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> 打开命令面板</span>
+          <span class="version">{{ t('shortcuts.press') }} <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> {{ t('shortcuts.toOpenPalette') }}</span>
         </div>
       </div>
     </div>
@@ -63,6 +63,7 @@ import { getPlatformKeybinding } from '@/commands/registry'
 import { formatKeybinding } from '@/commands/types'
 import { t } from '@/services/i18n'
 import type { CommandCategory } from '@/commands/types'
+import type { TranslationKey } from '@electron-protocol/i18n/dictionaries'
 
 const _props = defineProps<{
   visible: boolean
@@ -83,12 +84,12 @@ const platform = getPlatform()
 
 // 获取类别标签
 function getCategoryLabel(category: CommandCategory): string {
-  return t(CATEGORY_LABELS[category] || category)
+  return t(CATEGORY_LABELS[category])
 }
 
 // 获取所有带快捷键的命令，按类别分组（返回数组以便模板稳定遍历）
 const groupedShortcuts = computed(() => {
-  const groups = new Map<CommandCategory, Array<{ id: string; label: string; shortcut?: string }>>()
+  const groups = new Map<CommandCategory, Array<{ id: string; label: TranslationKey; shortcut?: string }>>()
 
   // 过滤有快捷键的命令
   const commandsWithShortcuts = COMMANDS.filter(cmd => {

@@ -24,7 +24,7 @@
           class="btn btn-secondary"
           @click="cancel"
         >
-          {{ cancelText }}
+          {{ cancelText || t('common.cancel') }}
         </button>
       </div>
     </div>
@@ -32,6 +32,7 @@
 </template>
 
 <script setup lang="ts">
+import { t } from '@/services/i18n'
 export interface SelectOption {
   label: string
   value: string

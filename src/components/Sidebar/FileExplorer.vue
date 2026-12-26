@@ -61,7 +61,7 @@
               ref="newItemInput"
               v-model="newItemDialog.name"
               type="text"
-              placeholder="输入名称..."
+              :placeholder="t('explorer.namePlaceholder')"
               @keydown.enter.prevent="confirmNewItem"
               @keydown.escape.prevent="closeNewItemDialog"
             >
@@ -151,31 +151,29 @@ const newItemDialog = ref<NewItemDialog>({
   targetNode: null
 })
 
-const baseContextMenuItems: ContextMenuItem[] = [
-  { id: 'new-file', label: t('common.newFile'), icon: 'file' },
-  { id: 'new-folder', label: t('common.newFolder'), icon: 'folder' },
-  { id: 'rename', label: t('common.rename'), icon: 'edit' },
-  { id: 'delete', label: t('common.delete'), icon: 'trash' },
-  { id: 'copy-path', label: '复制路径', icon: 'copy' },
-  { id: 'open-in-explorer', label: '在系统文件管理器中显示', icon: 'folder' }
-]
-
-const fileOnlyMenuItems: ContextMenuItem[] = [
-  { id: 'move-to', label: '移动到...', icon: 'folder' },
-  { id: 'copy-to', label: '复制到...', icon: 'copy' }
-]
-
-const contextMenuItems = computed(() => {
-  if (!contextMenu.value.node) return baseContextMenuItems
+// 菜单文案在 computed 里求值：语言切换后右键菜单立即更新。
+const contextMenuItems = computed<ContextMenuItem[]>(() => {
+  const base: ContextMenuItem[] = [
+    { id: 'new-file', label: t('common.newFile'), icon: 'file' },
+    { id: 'new-folder', label: t('common.newFolder'), icon: 'folder' },
+    { id: 'rename', label: t('common.rename'), icon: 'edit' },
+    { id: 'delete', label: t('common.delete'), icon: 'trash' },
+    { id: 'copy-path', label: t('explorer.copyPath'), icon: 'copy' },
+    { id: 'open-in-explorer', label: t('explorer.showInExplorer'), icon: 'folder' }
+  ]
+  if (!contextMenu.value.node) return base
   if (contextMenu.value.node.type === 'file') {
-    const result = [...baseContextMenuItems]
+    const result = [...base]
     const renameIndex = result.findIndex(item => item.id === 'rename')
     if (renameIndex !== -1) {
-      result.splice(renameIndex + 1, 0, ...fileOnlyMenuItems)
+      result.splice(renameIndex + 1, 0,
+        { id: 'move-to', label: t('explorer.moveTo'), icon: 'folder' },
+        { id: 'copy-to', label: t('explorer.copyTo'), icon: 'copy' }
+      )
     }
     return result
   }
-  return baseContextMenuItems
+  return base
 })
 
 async function openFolder() {
@@ -309,7 +307,7 @@ async function handleMoveTo(node: FileTreeNodeType | null) {
       }
       await fileStore.expandPath(moveResult.data)
     } else {
-      toast.error('移动失败，目标文件夹里可能已有同名文件')
+      toast.error(t('explorer.moveFailed'))
     }
   }
 }
@@ -331,7 +329,7 @@ async function handleCopyTo(node: FileTreeNodeType | null) {
       await mediator.send({ type: FileExplorerCommands.REFRESH_TREE })
       await fileStore.expandPath(copyResult.data)
     } else {
-      toast.error('复制失败，目标文件夹里可能已有同名文件')
+      toast.error(t('explorer.copyFailed'))
     }
   }
 }
@@ -340,7 +338,7 @@ function openNewItemDialog(isFolder: boolean, targetNode: FileTreeNodeType | nul
   // 没打开文件夹、也不是对某个节点操作时，parentPath 会是空串，
   // 主进程会把它解析成应用当前工作目录——即静默在程序目录里建文件。
   if (!currentFolder.value && !targetNode) {
-    toast.warning(isFolder ? '请先打开一个文件夹，再新建文件夹' : '请先打开一个文件夹，再新建文件')
+    toast.warning(t(isFolder ? 'explorer.openFolderFirstFolder' : 'explorer.openFolderFirstFile'))
     return
   }
 
@@ -382,7 +380,7 @@ async function confirmNewItem() {
   }
 
   if (!parentPath) {
-    toast.error('没有可用的目标目录，请先打开一个文件夹')
+    toast.error(t('explorer.noTargetDir'))
     closeNewItemDialog()
     return
   }
@@ -396,7 +394,7 @@ async function confirmNewItem() {
       await fileStore.expandPath(created)
     } else {
       // 保留对话框和已输入的名字，方便用户改个名字重试
-      toast.error('新建文件夹失败，可能已存在同名项')
+      toast.error(t('explorer.newFolderFailed'))
       return
     }
   } else {
@@ -406,7 +404,7 @@ async function confirmNewItem() {
       // 新建的文件通常就是要编辑它：直接打开
       await handleSelect({ name: finalName, path: created, type: FILE_TYPES.FILE, expanded: false } as FileTreeNodeType)
     } else {
-      toast.error('新建文件失败，可能已存在同名文件')
+      toast.error(t('explorer.newFileFailed'))
       return
     }
   }
@@ -435,7 +433,7 @@ async function handleRename(node: FileTreeNodeType | null) {
   if (renamedPath) {
     await fileStore.expandPath(renamedPath)
   } else {
-    toast.error('重命名失败，可能已存在同名项')
+    toast.error(t('explorer.renameFailed'))
   }
 }
 
@@ -444,9 +442,7 @@ async function handleDelete(node: FileTreeNodeType | null) {
 
   const ok = await confirm({
     title: t('common.delete'),
-    message: node.type === 'directory'
-      ? `${t('common.delete')}文件夹「${node.name}」?`
-      : `${t('common.delete')}文件「${node.name}」?`,
+    message: t(node.type === 'directory' ? 'explorer.deleteFolderConfirm' : 'explorer.deleteFileConfirm', { name: node.name }),
     confirmText: t('common.delete'),
     cancelText: t('common.cancel'),
     danger: true,

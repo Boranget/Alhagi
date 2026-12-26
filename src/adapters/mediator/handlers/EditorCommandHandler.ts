@@ -4,6 +4,7 @@ import type { EditorCommandType } from '@core/use-cases/editor/ExecuteEditorComm
 import { getImageInsertService, getImageInsertOptions, getImageInsertContext } from '@infrastructure/di/Container'
 import { fileToImageSource } from '@/services/image/ImagePasteHandler'
 import { useInputDialog } from '@/composables/useInputDialog'
+import { t } from '@/services/i18n'
 
 const EDITOR_COMMAND_MAP: Record<string, EditorCommandType> = {
   'editor:format:bold': 'toggleBold',
@@ -57,9 +58,9 @@ function pickAndInsertImage(): void {
  */
 async function promptAndInsertLink(): Promise<void> {
   const input = await useInputDialog().prompt({
-    title: '插入链接',
+    title: t('link.title'),
     placeholder: 'https://example.com',
-    confirmText: '插入',
+    confirmText: t('common.insert'),
   })
   if (input === null) return
 

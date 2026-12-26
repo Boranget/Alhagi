@@ -10,7 +10,7 @@
       @click.stop
     >
       <div class="settings-header">
-        <h2>快捷键设置</h2>
+        <h2>{{ t('keyboardSettings.title') }}</h2>
         <button
           class="close-btn"
           @click="close"
@@ -32,8 +32,8 @@
             <KeybindingItem
               v-for="cmd in category.commands"
               :key="cmd.id"
-              :description="cmd.description || t(cmd.label)"
-              :display-key="getKeybindingDisplay(cmd.id) || '无'"
+              :description="cmd.description ? t(cmd.description) : t(cmd.label)"
+              :display-key="getKeybindingDisplay(cmd.id) || t('keyboardSettings.unassigned')"
               :is-recording="recordingFor === cmd.id"
               :is-modified="isModified(cmd.id)"
               @record="startRecording(cmd.id)"
@@ -98,7 +98,7 @@ const categories = computed(() => {
 
   return Array.from(categoryMap.entries()).map(([catId, commands]) => ({
     id: catId,
-    label: t(CATEGORY_LABELS[catId] || catId),
+    label: t(CATEGORY_LABELS[catId]),
     commands,
   }))
 })
@@ -114,7 +114,7 @@ const filteredCategories = computed(() => {
       ...cat,
       commands: cat.commands.filter(cmd =>
         // cmd.label / description 已是 i18n key，搜索按翻译后字符串匹配
-        (cmd.description || t(cmd.label)).toLowerCase().includes(query) ||
+        (cmd.description ? t(cmd.description) : t(cmd.label)).toLowerCase().includes(query) ||
         t(cmd.label).toLowerCase().includes(query) ||
         cmd.id.toLowerCase().includes(query) ||
         getKeybindingDisplay(cmd.id)?.toLowerCase().includes(query)
@@ -187,10 +187,10 @@ function resetBinding(commandId: string) {
 
 async function resetAll() {
   const ok = await confirm({
-    title: '重置快捷键',
-    message: '确定要重置所有快捷键为默认值吗？',
-    confirmText: '重置',
-    cancelText: '取消',
+    title: t('keyboardSettings.resetTitle'),
+    message: t('keyboardSettings.resetMessage'),
+    confirmText: t('keyboardSettings.reset'),
+    cancelText: t('common.cancel'),
     danger: true,
   })
 
@@ -245,9 +245,9 @@ function handleImportKeybindings(e: Event) {
         }
         customKeybindings.value = converted
       }
-      toast.success('导入成功！')
+      toast.success(t('keyboardSettings.importSuccess'))
     } catch {
-      toast.error('导入失败：文件格式不正确')
+      toast.error(t('keyboardSettings.importFailed'))
     }
   }
   reader.readAsText(file)

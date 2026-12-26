@@ -10,6 +10,8 @@
 //   - 渲染端 src/commands/platform.ts 用 navigator.platform
 //   - 主进程 electron/services/menu/platform.ts 用 process.platform
 
+import type { TranslationKey } from '../i18n/dictionaries'
+
 // 命令类别
 export type CommandCategory =
   | 'file'
@@ -61,9 +63,10 @@ export interface CommandEntry {
   /**
    * 显示标签 —— 自 P2-12 起统一为 i18n key（约定 `commands.<id>`，
    * 例如 `'commands.file.new'`），消费方必须经 t() 翻译。
+   * 类型直接约束为合法键，拼错键名会在编译期失败。
    */
-  label: string
-  description?: string          // 描述（用于提示）
+  label: TranslationKey
+  description?: TranslationKey   // 描述 i18n key（commandDescriptions.<id>）
 
   // 快捷键
   keybinding?: Keybinding

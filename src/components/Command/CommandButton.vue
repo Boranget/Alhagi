@@ -14,6 +14,7 @@
 </template>
 
 <script setup lang="ts">
+import { t } from '@/services/i18n'
 import { computed } from 'vue'
 import { executeCommand, canExecuteCommand, getCommand } from '@/commands'
 import { formatKeybinding } from '@/commands/types'
@@ -44,12 +45,12 @@ const tooltip = computed(() => {
 
   // 标签
   if (command.value.label) {
-    parts.push(command.value.label)
+    parts.push(t(command.value.label))
   }
 
   // 描述
   if (command.value.description) {
-    parts.push(command.value.description)
+    parts.push(t(command.value.description))
   }
 
   // 快捷键
@@ -61,7 +62,7 @@ const tooltip = computed(() => {
 
   // 禁用原因
   if (!canExecute.value) {
-    parts.push('[不可用]')
+    parts.push(t('common.notAvailable'))
   }
 
   return parts.join(' - ')

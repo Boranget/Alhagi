@@ -10,6 +10,7 @@ import { electronService } from '@/services/electron/ElectronService'
 import { eventBus as defaultEventBus, AppEvents } from '@/events/eventBus'
 import type { IEventBus } from '@core/domain/ports/gateways/IEventBus'
 import { useCapture } from '@/services/capture'
+import { t } from '@/services/i18n'
 import { setupEditorTypography } from '@/services/typography/EditorTypographyService'
 import { useConfirmDialog } from '@/composables/useConfirmDialog'
 import { useToast } from '@/composables/useToast'
@@ -70,15 +71,15 @@ export function useApp(bus?: IEventBus) {
         const result = await captureEditor()
         if (result) {
           const action = await selectDialog.select({
-            title: '截图完成！选择操作',
+            title: t('screenshot.title'),
             options: [
-              { label: '复制到剪贴板', value: '1' },
-              { label: '下载到本地', value: '2' },
+              { label: t('screenshot.copyToClipboard'), value: '1' },
+              { label: t('screenshot.download'), value: '2' },
             ],
           })
           if (action === '1') {
             await copyCaptureToClipboard(result)
-            toast.success('已复制到剪贴板')
+            toast.success(t('screenshot.copied'))
           } else if (action === '2') {
             const filename = `screenshot-${Date.now()}.png`
             downloadCapture(result, filename)
@@ -99,7 +100,7 @@ export function useApp(bus?: IEventBus) {
             && mode !== 'source'
             && isLargeDocumentContent(activeTab.content)
           ) {
-            toast.warning('文件过大，已锁定为源码模式以保证流畅')
+            toast.warning(t('statusBar.largeFileLocked'))
             return
           }
           await tabsStore.updateTab(activeTab.id, { viewMode: mode })
@@ -172,9 +173,9 @@ export function useApp(bus?: IEventBus) {
     return watch(
       () => {
         const tab = tabsStore.activeTab
-        if (!tab) return '顾念笔记 - Alhagi'
+        if (!tab) return t('app.windowTitle')
         const dirty = tab.isDirty ? '● ' : ''
-        return `${dirty}${tab.title} - 顾念笔记 Alhagi`
+        return t('app.windowTitleWithFile', { dirty, title: tab.title })
       },
       (title) => {
         document.title = title
@@ -218,16 +219,16 @@ export function useApp(bus?: IEventBus) {
     if (dirtyTabs.length > 0) {
       const dirtyNames = dirtyTabs
         .slice(0, 3)
-        .map(tab => `「${tab.title}」`)
-        .join('、')
-      const suffix = dirtyTabs.length > 3 ? ` 等 ${dirtyTabs.length} 个文件` : ''
+        .map(tab => t('app.dirtyQuoted', { title: tab.title }))
+        .join(t('app.dirtySeparator'))
+      const suffix = dirtyTabs.length > 3 ? t('app.dirtyMore', { count: dirtyTabs.length }) : ''
 
       const action = await confirmWithExtra({
-        title: '未保存的更改',
-        message: `${dirtyNames}${suffix} 有未保存的更改。`,
-        confirmText: '全部保存并关闭',
-        extraText: '不保存',
-        cancelText: '取消',
+        title: t('tabs.unsavedTitle'),
+        message: t('app.dirtyMessage', { names: dirtyNames, suffix }),
+        confirmText: t('tabs.saveAllAndClose'),
+        extraText: t('tabs.dontSave'),
+        cancelText: t('common.cancel'),
         danger: true,
       })
       if (action === 'cancel') {
@@ -236,7 +237,7 @@ export function useApp(bus?: IEventBus) {
         for (const tab of dirtyTabs) {
           const saved = await tabService.saveFile(tab.id)
           if (!saved) {
-            toast.error(`保存「${tab.title}」失败，未关闭窗口`)
+            toast.error(t('app.saveFailedWindow', { title: tab.title }))
             allowClose = false
             break
           }
@@ -340,7 +341,7 @@ export function useApp(bus?: IEventBus) {
             fileStore.openFolderByPath(result.data.path)
           }
         }
-        await createTab({ title: '未命名' })
+        await createTab()
         break
       }
 

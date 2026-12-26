@@ -24,13 +24,13 @@
           class="btn btn-secondary"
           @click="cancel"
         >
-          {{ cancelText }}
+          {{ cancelText || t('common.cancel') }}
         </button>
         <button
           class="btn btn-primary"
           @click="confirm"
         >
-          {{ confirmText }}
+          {{ confirmText || t('common.ok') }}
         </button>
       </div>
     </div>
@@ -39,6 +39,7 @@
 
 <script setup lang="ts">
 import { ref, watch, nextTick } from 'vue'
+import { t } from '@/services/i18n'
 
 const props = withDefaults(defineProps<{
   visible: boolean
@@ -50,8 +51,8 @@ const props = withDefaults(defineProps<{
 }>(), {
   defaultValue: '',
   placeholder: '',
-  confirmText: '确定',
-  cancelText: '取消',
+  confirmText: '',
+  cancelText: '',
 })
 
 const emit = defineEmits<{

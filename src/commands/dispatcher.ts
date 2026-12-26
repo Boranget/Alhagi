@@ -37,7 +37,7 @@ interface MediatorCommandMapping {
 
 const COMMAND_MAP: Record<string, MediatorCommandMapping> = {
   // File
-  'file.new': { type: TabCommands.CREATE, payload: { title: '未命名' } },
+  'file.new': { type: TabCommands.CREATE, payload: {} },
   'file.newWindow': { type: FileCommands.NEW_WINDOW },
   'file.open': { type: FileCommands.OPEN },
   'file.openFolder': { type: FileExplorerCommands.OPEN_FOLDER },
