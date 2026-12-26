@@ -59,8 +59,6 @@ npm run build
 - [开发环境配置](docs/开发指南/开发环境配置.md)
 - [架构规则](docs/ARCHITECTURE_RULES.md)
 
-早期设计、重构计划、迁移记录与审查报告已归档到 [docs/archive](docs/archive/README.md)，仅作历史参考。
-
 ## 目录结构
 
 ```
@@ -74,5 +72,5 @@ src/stores/          Pinia 状态
 src/composables/     业务组合式函数
 src/components/      UI 组件
 src/styles/          全局样式与主题变量
-docs/                当前文档 + archive 历史归档
+docs/                当前文档
 ```
