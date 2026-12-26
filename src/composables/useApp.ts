@@ -78,12 +78,15 @@ export function useApp(bus?: IEventBus) {
             ],
           })
           if (action === '1') {
-            await copyCaptureToClipboard(result)
-            toast.success(t('screenshot.copied'))
+            const copied = await copyCaptureToClipboard(result)
+            if (copied) toast.success(t('screenshot.copied'))
+            else toast.error(t('screenshot.copyFailed'))
           } else if (action === '2') {
             const filename = `screenshot-${Date.now()}.png`
             downloadCapture(result, filename)
           }
+        } else {
+          toast.error(t('screenshot.failed'))
         }
       })
     )

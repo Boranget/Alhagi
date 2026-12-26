@@ -158,6 +158,9 @@ const api: ElectronAPI = {
   setTheme: (theme: 'light' | 'dark' | 'system') =>
     createIpcHandler(IPC_CHANNELS.WINDOW.SET_THEME, theme),
 
+  capturePage: (rect?: { x: number; y: number; width: number; height: number }) =>
+    createIpcHandler(IPC_CHANNELS.WINDOW.CAPTURE_PAGE, rect),
+
   // ========== 偏好持久化（Single-Writer 模式） ==========
   preferencesGetAll: () =>
     createIpcHandler(IPC_CHANNELS.PREFERENCES.GET_ALL),
@@ -190,6 +193,9 @@ const api: ElectronAPI = {
 
   readClipboardImage: () =>
     createIpcHandler<{ base64: string; width: number; height: number } | null>(IPC_CHANNELS.CLIPBOARD.READ_IMAGE),
+
+  writeClipboardImage: (dataUrl: string) =>
+    createIpcHandler<boolean>(IPC_CHANNELS.CLIPBOARD.WRITE_IMAGE, dataUrl),
 
   // ========== 窗口运行期布局 ==========
   layoutChanged: (payload: { showSidebar?: boolean; showTabBar?: boolean; showStatusBar?: boolean; isStickyNoteMode?: boolean; isImmersiveMode?: boolean; typewriterMode?: boolean; focusMode?: boolean }) =>

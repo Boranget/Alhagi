@@ -76,6 +76,8 @@ export interface ElectronAPI {
   onWindowModeChanged: (callback: (mode: WindowMode) => void) => () => void
   setZoom: (zoomLevel: number) => Promise<IPCResponse<void>>
   setTheme: (theme: 'light' | 'dark' | 'system') => Promise<IPCResponse<void>>
+  /** 使用 Electron 原生 capturePage 截取指定区域（DIP），返回 PNG dataURL。 */
+  capturePage: (rect?: { x: number; y: number; width: number; height: number }) => Promise<IPCResponse<{ dataUrl: string; width: number; height: number }>>
 
   // ========== 偏好持久化（Single-Writer 模式） ==========
   /** 读取全部用户偏好（启动时一次性灌入 store）。返回 null 表示从未保存过。 */
@@ -123,6 +125,7 @@ export interface ElectronAPI {
    * 截图等场景下比渲染端 FileReader 快得多。剪贴板无图片时返回 null。
    */
   readClipboardImage: () => Promise<IPCResponse<{ base64: string; width: number; height: number } | null>>
+  writeClipboardImage: (dataUrl: string) => Promise<IPCResponse<boolean>>
 
   // ========== 窗口运行期布局 ==========
   /**

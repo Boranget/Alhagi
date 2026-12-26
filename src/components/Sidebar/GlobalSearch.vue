@@ -119,6 +119,12 @@
         {{ t('sidebar.globalSearch') }}...
       </div>
       <div
+        v-else-if="searchError"
+        class="empty-state search-error"
+      >
+        {{ t(searchError === 'invalidRegex' ? 'search.invalidRegex' : 'search.matchEmpty') }}
+      </div>
+      <div
         v-else-if="results.length === 0"
         class="empty-state"
       >
@@ -190,7 +196,8 @@ const {
   handleMatchClick,
   setSearchScope,
   handleSearchInput,
-  linkToCurrentFile
+  linkToCurrentFile,
+  searchError
 } = useWorkspaceSearch()
 
 // 存 i18n key 而非翻译结果：语言切换后模板里的 t() 会重新求值。

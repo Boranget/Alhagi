@@ -145,13 +145,25 @@ export function useWorkspaceSearch(bus?: IEventBus) {
     updateEditorHighlight(false)
   }
 
+  const searchError = ref<'invalidRegex' | 'matchEmpty' | null>(null)
+
   function buildSearchPattern(): RegExp | null {
+    searchError.value = null
     if (!searchQuery.value.trim()) return null
     let pattern = options.regex ? searchQuery.value : escapeRegExp(searchQuery.value)
     if (options.wholeWord) pattern = `\\b${pattern}\\b`
     try {
-      return new RegExp(pattern, options.caseSensitive ? 'g' : 'gi')
+      const regex = new RegExp(pattern, options.caseSensitive ? 'g' : 'gi')
+      // 与编辑器内查找保持一致：能匹配空串的正则会让高亮/替换死循环。
+      if (regex.test('')) {
+        regex.lastIndex = 0
+        searchError.value = 'matchEmpty'
+        return null
+      }
+      regex.lastIndex = 0
+      return regex
     } catch {
+      searchError.value = 'invalidRegex'
       return null
     }
   }
@@ -675,6 +687,7 @@ export function useWorkspaceSearch(bus?: IEventBus) {
     replaceAll,
     replaceInActiveFile,
     replaceInAllTabs,
+    searchError,
     replaceInFolder,
     toggleExpand,
     handleMatchClick,

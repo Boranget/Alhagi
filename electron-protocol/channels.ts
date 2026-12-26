@@ -60,6 +60,7 @@ export const IPC_CHANNELS = {
     UPDATE_OPENED_FILES: 'window:update-opened-files',
     SET_ZOOM: 'window:set-zoom',
     SET_THEME: 'window:set-theme',
+    CAPTURE_PAGE: 'window:capture-page',
   },
   /**
    * Tab 跨窗口操作的通知通道（main → renderer 单向广播）。
@@ -135,6 +136,7 @@ export const IPC_CHANNELS = {
    */
   CLIPBOARD: {
     READ_IMAGE: 'clipboard:read-image',
+    WRITE_IMAGE: 'clipboard:write-image',
   },
   /**
    * 窗口运行期 UI 布局通道。

@@ -305,14 +305,16 @@ documentOutline: '文档大纲',
     dirtyQuoted: '「{title}」',
     dirtySeparator: '、',
     dirtyMore: ' 等 {count} 个文件',
-    dirtyMessage: '{names}{suffix} 有未保存的更改。',
+    dirtyMessage: '{names}{suffix}有未保存的更改。',
     saveFailedWindow: '保存「{title}」失败，未关闭窗口'
   },
   screenshot: {
     title: '截图完成！选择操作',
     copyToClipboard: '复制到剪贴板',
     download: '下载到本地',
-    copied: '已复制到剪贴板'
+    copied: '已复制到剪贴板',
+    failed: '截图失败，请重试',
+    copyFailed: '复制到剪贴板失败'
   },
   externalFile: {
     deletedWarning: '文件「{title}」已被外部删除。\n标签内容仍可保存，会重新创建文件。',
@@ -850,14 +852,16 @@ documentOutline: 'Document Outline',
     dirtyQuoted: '"{title}"',
     dirtySeparator: ', ',
     dirtyMore: ' and {count} more files',
-    dirtyMessage: '{names}{suffix} have unsaved changes.',
+    dirtyMessage: 'Unsaved changes in {names}{suffix}.',
     saveFailedWindow: 'Failed to save "{title}"; the window was not closed'
   },
   screenshot: {
     title: 'Screenshot captured! Choose an action',
     copyToClipboard: 'Copy to Clipboard',
     download: 'Download',
-    copied: 'Copied to clipboard'
+    copied: 'Copied to clipboard',
+    failed: 'Screen capture failed. Please try again.',
+    copyFailed: 'Failed to copy to clipboard'
   },
   externalFile: {
     deletedWarning: 'The file "{title}" was deleted externally.\nThe tab content can still be saved and will recreate the file.',

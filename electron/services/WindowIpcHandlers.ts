@@ -34,6 +34,7 @@ export class WindowIpcHandlers {
     this.registerCursorAndScreen()
     this.registerDevTools()
     this.registerZoomAndTheme()
+    this.registerCapturePage()
   }
 
   private registerBasicWindowOps(): void {
@@ -181,6 +182,28 @@ export class WindowIpcHandlers {
       else wc.openDevTools()
       return true
     })
+  }
+
+  private registerCapturePage(): void {
+    registerHandler(
+      IPC_CHANNELS.WINDOW.CAPTURE_PAGE,
+      IPCErrorCode.UNKNOWN_ERROR,
+      async (event, rect?: { x: number; y: number; width: number; height: number }) => {
+        const window = BrowserWindow.fromWebContents(event.sender)
+        if (!window) return createErrorResponse(IPCErrorCode.UNKNOWN_ERROR, 'Window not found')
+        const target = rect
+          ? {
+              x: Math.max(0, Math.round(rect.x)),
+              y: Math.max(0, Math.round(rect.y)),
+              width: Math.max(1, Math.round(rect.width)),
+              height: Math.max(1, Math.round(rect.height)),
+            }
+          : undefined
+        const image = await window.webContents.capturePage(target)
+        const size = image.getSize()
+        return createSuccessResponse({ dataUrl: image.toDataURL(), width: size.width, height: size.height })
+      },
+    )
   }
 
   private registerZoomAndTheme(): void {
