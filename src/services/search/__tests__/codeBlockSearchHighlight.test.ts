@@ -5,6 +5,7 @@ import {
   clearAllCodeBlockSearch,
   publishCodeBlockSearchState,
   registerCodeBlock,
+  updateCodeBlockSearchMatches,
   type BlockLocation,
   type CodeBlockSearchSnapshot,
 } from '../codeBlockSearchHighlight'
@@ -89,6 +90,25 @@ describe('codeBlockSearchHighlight — 快照分发与注册拉取', () => {
 
     expect(effectState(late.dispatch)).toEqual({
       matches: [{ from: 1, to: 5 }],
+      activeIndex: 0,
+    })
+  })
+
+  it('文档继续输入后 updateCodeBlockSearchMatches 复用 owner 并刷新代码块', () => {
+    const owner = {} as PmEditorView
+    const a = cmView(document.createElement('div'))
+    registerCodeBlock(a.view, locator(owner, 5, 6))
+    publishCodeBlockSearchState({ ownerView: owner, matches: [], activeIndex: -1 })
+    a.dispatch.mockClear()
+
+    // 模拟新建代码块后继续输入命中文档变化（搜索插件 Path 2）
+    updateCodeBlockSearchMatches([
+      { from: 7, to: 12, codeBlockPmPos: 5 },
+      { from: 20, to: 25 },
+    ], 0)
+
+    expect(effectState(a.dispatch)).toEqual({
+      matches: [{ from: 1, to: 6 }],
       activeIndex: 0,
     })
   })
