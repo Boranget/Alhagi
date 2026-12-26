@@ -264,10 +264,6 @@ function hideContextMenu() {
   contextMenu.value.tabId = null
 }
 
-function handleGlobalKeydown() {
-  // 暂时不需要全局键盘事件处理
-}
-
 function handleGlobalClick() {
   hideContextMenu()
 }
@@ -448,7 +444,6 @@ function handleWheel(e: WheelEvent) {
 
 onMounted(() => {
   document.addEventListener('click', handleGlobalClick)
-  document.addEventListener('keydown', handleGlobalKeydown)
   
   const tabsContainer = document.querySelector('.tabs-container') as HTMLElement
   if (tabsContainer) {
@@ -459,7 +454,6 @@ onMounted(() => {
 
 onUnmounted(() => {
   document.removeEventListener('click', handleGlobalClick)
-  document.removeEventListener('keydown', handleGlobalKeydown)
   if (tabsContainerRef) {
     tabsContainerRef.removeEventListener('wheel', handleWheel)
   }

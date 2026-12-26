@@ -54,6 +54,24 @@ describe('KeybindingManager — 快捷键可达性', () => {
     expect(executeCommand).not.toHaveBeenCalled()
   })
 
+  it('Ctrl+1/2/3 触发标题命令（标题快捷键优先）', () => {
+    pressKey({ key: '1', ctrlKey: true })
+    expect(executeCommand).toHaveBeenCalledWith('paragraph.heading1')
+
+    vi.clearAllMocks()
+    pressKey({ key: '2', ctrlKey: true })
+    expect(executeCommand).toHaveBeenCalledWith('paragraph.heading2')
+  })
+
+  it('Ctrl+Tab / Ctrl+Shift+Tab 不再触发标签切换命令', () => {
+    pressKey({ key: 'Tab', ctrlKey: true })
+    pressKey({ key: 'Tab', ctrlKey: true, shiftKey: true })
+
+    expect(executeCommand).not.toHaveBeenCalledWith('view.nextTab')
+    expect(executeCommand).not.toHaveBeenCalledWith('view.prevTab')
+    expect(executeCommand).not.toHaveBeenCalled()
+  })
+
   it('编辑器内部 preventDefault 的全局快捷键仍然生效（capture 阶段优先）', () => {
     const editor = document.createElement('div')
     editor.addEventListener('keydown', (event) => event.preventDefault())

@@ -9,134 +9,92 @@ function activeEditor(page: Page) {
   return page.locator('.ProseMirror:visible, .cm-content:visible, [contenteditable="true"]:visible').first()
 }
 
+/** 标签切换已不设快捷键，统一点击标签栏。 */
+async function switchToTab(page: Page, index: number) {
+  const tab = page.locator('.tab-item').nth(index)
+  await tab.click()
+  await expect(tab).toHaveClass(/active/)
+  await page.waitForTimeout(800)
+}
+
 test.describe('标签页切换内容保留测试', () => {
-  test('切换标签页不应丢失内容', async ({ window: page }) => {
-    // 等待编辑器加载
+  test('点击标签切换不应丢失内容', async ({ window: page }) => {
     await page.waitForTimeout(2000)
+    // 兼容应用恢复了历史标签的情况：新建标签从当前数量开始。
+    const base = await page.locator('.tab-item').count()
 
-    // 创建第一个标签页并输入内容
+    // 第一个标签
     await page.keyboard.press('Control+n')
     await page.waitForTimeout(500)
-
-    // 点击编辑器区域以确保获得焦点
-    const editor = activeEditor(page)
-    await editor.click()
-    await page.waitForTimeout(300)
-
-    // 输入内容
-    const testContent1 = '这是标签1的内容'
-    await page.keyboard.type(testContent1, { delay: 50 })
+    await activeEditor(page).click()
+    await page.keyboard.type('这是标签1的内容', { delay: 50 })
     await page.waitForTimeout(500)
 
-    // 创建第二个标签页并输入内容
+    // 第二个标签
     await page.keyboard.press('Control+n')
     await page.waitForTimeout(500)
-
-    // 点击编辑器区域
-    const editor2 = activeEditor(page)
-    await editor2.click()
-    await page.waitForTimeout(300)
-
-    // 输入内容
-    const testContent2 = '这是标签2的内容'
-    await page.keyboard.type(testContent2, { delay: 50 })
+    await activeEditor(page).click()
+    await page.keyboard.type('这是标签2的内容', { delay: 50 })
     await page.waitForTimeout(500)
 
-    // 切换回第一个标签页 (Ctrl+Shift+Tab)
-    await page.keyboard.press('Control+Shift+Tab')
-    await page.waitForTimeout(1000)
+    await switchToTab(page, base)
+    expect(await activeEditor(page).textContent()).toContain('标签1')
 
-    // 验证第一个标签页的内容仍然存在
-    const content1 = await activeEditor(page).textContent()
-    expect(content1).toContain('标签1')
+    await switchToTab(page, base + 1)
+    expect(await activeEditor(page).textContent()).toContain('标签2')
 
-    // 切换到第二个标签页 (Ctrl+Tab)
-    await page.keyboard.press('Control+Tab')
-    await page.waitForTimeout(1000)
-
-    // 验证第二个标签页的内容仍然存在
-    const content2 = await activeEditor(page).textContent()
-    expect(content2).toContain('标签2')
-
-    // 再切换回第一个标签页验证
-    await page.keyboard.press('Control+Shift+Tab')
-    await page.waitForTimeout(1000)
-
-    const content1Again = await activeEditor(page).textContent()
-    expect(content1Again).toContain('标签1')
+    await switchToTab(page, base)
+    expect(await activeEditor(page).textContent()).toContain('标签1')
   })
 
-  // FIXME: Ctrl+1/2/3 在命令注册表中绑定为 paragraph.heading1/2/3，
-  // 优先级高于 keybinding.ts 的 Ctrl+1~9 切标签回退；实际行为是切换标题而非标签。
-  // 这是历史键位冲突（registry/keybinding 本次未改动），待产品确认键位后恢复用例。
-  test.fixme('通过 Ctrl+1~9 快速切换标签页不应丢失内容', async ({ window: page }) => {
-    // 等待编辑器加载
+  test('标签切换快捷键已移除，Ctrl+1 仍应用标题', async ({ window: page }) => {
     await page.waitForTimeout(2000)
 
-    // 创建三个标签页并输入不同内容
-    for (let i = 1; i <= 3; i++) {
-      await page.keyboard.press('Control+n')
-      await page.waitForTimeout(500)
+    // 两个标签，确保 Ctrl+Tab 有可切换目标
+    await page.keyboard.press('Control+n')
+    await page.waitForTimeout(500)
+    await page.keyboard.press('Control+n')
+    await page.waitForTimeout(500)
+    await activeEditor(page).click()
+    await page.keyboard.type('标题测试', { delay: 50 })
+    await page.waitForTimeout(300)
 
-      const editor = activeEditor(page)
-      await editor.click()
-      await page.waitForTimeout(300)
-
-      await page.keyboard.type(`标签${i}的内容`, { delay: 50 })
-      await page.waitForTimeout(300)
-    }
-
-    // 使用 Ctrl+1 切换到第一个标签
+    // Ctrl+1 应命中 paragraph.heading1，而不是切换标签
     await page.keyboard.press('Control+1')
-    await page.waitForTimeout(1000)
+    await page.waitForTimeout(500)
+    await expect(page.locator('.ProseMirror:visible h1')).toContainText('标题测试')
 
-    const content1 = await activeEditor(page).textContent()
-    expect(content1).toContain('标签1')
-
-    // 使用 Ctrl+2 切换到第二个标签
-    await page.keyboard.press('Control+2')
-    await page.waitForTimeout(1000)
-
-    const content2 = await activeEditor(page).textContent()
-    expect(content2).toContain('标签2')
-
-    // 使用 Ctrl+3 切换到第三个标签
-    await page.keyboard.press('Control+3')
-    await page.waitForTimeout(1000)
-
-    const content3 = await activeEditor(page).textContent()
-    expect(content3).toContain('标签3')
+    // Ctrl+Tab / Ctrl+Shift+Tab 不再切换标签
+    const activeTabIndex = () =>
+      page.locator('.tab-item').evaluateAll(els => els.findIndex(el => el.classList.contains('active')))
+    const before = await activeTabIndex()
+    await page.keyboard.press('Control+Tab')
+    await page.waitForTimeout(300)
+    await page.keyboard.press('Control+Shift+Tab')
+    await page.waitForTimeout(300)
+    expect(await activeTabIndex()).toBe(before)
   })
 
   test('关闭标签后切换不应丢失其他标签内容', async ({ window: page }) => {
-    // 等待编辑器加载
     await page.waitForTimeout(2000)
+    const base = await page.locator('.tab-item').count()
 
-    // 创建两个标签页并输入内容
+    // 创建两个标签并输入内容
     for (let i = 1; i <= 2; i++) {
       await page.keyboard.press('Control+n')
       await page.waitForTimeout(500)
-
-      const editor = activeEditor(page)
-      await editor.click()
-      await page.waitForTimeout(300)
-
+      await activeEditor(page).click()
       await page.keyboard.type(`保留内容${i}`, { delay: 50 })
       await page.waitForTimeout(300)
     }
 
-    // 切换回第一个标签
-    await page.keyboard.press('Control+Shift+Tab')
-    await page.waitForTimeout(500)
+    // 回到第一个标签
+    await switchToTab(page, base)
 
     // 再创建一个临时标签
     await page.keyboard.press('Control+n')
     await page.waitForTimeout(500)
-
-    const editor = activeEditor(page)
-    await editor.click()
-    await page.waitForTimeout(300)
-
+    await activeEditor(page).click()
     await page.keyboard.type('临时内容', { delay: 50 })
     await page.waitForTimeout(300)
 

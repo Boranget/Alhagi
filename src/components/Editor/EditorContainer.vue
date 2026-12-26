@@ -261,8 +261,6 @@ onMounted(async () => {
       void editorCtx.destroyTab(tabId)
     })
   )
-
-  window.addEventListener('keydown', handleEditorKeydown)
 })
 
 onUnmounted(async () => {
@@ -270,15 +268,7 @@ onUnmounted(async () => {
   // 与 onMounted 中的 initWrapper 形成对称生命周期
   await editorCtx.detach()
   unsubscribes.forEach(unsubscribe => unsubscribe())
-  window.removeEventListener('keydown', handleEditorKeydown)
 })
-
-function handleEditorKeydown(e: KeyboardEvent) {
-  if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
-    e.preventDefault()
-    floatingSearchRef.value?.show()
-  }
-}
 </script>
 
 <style scoped lang="scss">

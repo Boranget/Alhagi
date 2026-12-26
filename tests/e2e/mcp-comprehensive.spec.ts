@@ -149,10 +149,13 @@ test.describe('2. 标签页管理', () => {
     expect(closeButtons).toBeGreaterThanOrEqual(2)
   })
 
-  test('2.3 切换标签页 (Ctrl+Tab)', async () => {
-    await page.keyboard.press('Control+Tab')
-    await page.waitForTimeout(300)
-    // 不应报错
+  test('2.3 切换标签页（点击标签）', async () => {
+    const tabs = page.locator('.tab-item')
+    if (await tabs.count() >= 2) {
+      await tabs.nth(0).click()
+      await page.waitForTimeout(300)
+      await expect(tabs.nth(0)).toHaveClass(/active/)
+    }
   })
 
   test('2.4 关闭标签页 (Ctrl+W)', async () => {

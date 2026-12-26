@@ -6,7 +6,6 @@ import { COMMANDS, getCommand, getPlatformKeybinding, isBindingHiddenOnPlatform 
 import { executeCommand, canExecuteCommand } from './dispatcher'
 import { matchKeyEvent, formatKeybinding, getPlatform } from './types'
 import type { Keybinding } from './types'
-import { useTabsStore } from '@/stores/tabs'
 
 type KeybindingListener = (event: KeyboardEvent) => void
 
@@ -66,21 +65,6 @@ class KeybindingManager {
       event.stopPropagation()
       executeCommand(matchedCommand.id)
       return
-    }
-
-    // 未匹配自定义快捷键时，回退到 Ctrl+1~9 快速切换标签页
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
-      const num = parseInt(event.key)
-      if (num >= 1 && num <= 9) {
-        event.preventDefault()
-        event.stopPropagation()
-        const tabsStore = useTabsStore()
-        const index = num - 1
-        if (index < tabsStore.tabOrder.length) {
-          tabsStore.switchTab(tabsStore.tabOrder[index])
-        }
-        return
-      }
     }
 
     // 调用自定义监听器
