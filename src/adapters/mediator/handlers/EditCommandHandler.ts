@@ -1,5 +1,8 @@
 import { getEditorServiceGateway } from '@adapters/gateways/EditorServiceGateway'
-import { eventBus, AppEvents } from '@/events/eventBus'
+import { useEventBusGateway } from '@adapters/gateways/EventBusGateway'
+import { AppEvents } from '@shared/types/appEvents'
+
+const eventBus = useEventBusGateway()
 
 export class EditCommandHandler {
   async execute(payload?: unknown): Promise<unknown> {

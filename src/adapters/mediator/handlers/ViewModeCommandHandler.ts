@@ -1,4 +1,3 @@
-import type { ICommandHandler } from '@core/domain/ports/IMediator'
 import { useViewModeStore } from '@/stores/viewMode'
 import { getToggleTypewriterModeUseCase, getToggleFocusModeUseCase } from '@adapters/commandHandlers'
 

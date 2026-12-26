@@ -52,7 +52,7 @@ async function runTests() {
     const context: ImageInsertContext = {
       currentFilePath: 'D:/projects/notes/readme.md',
       currentFileDir: 'D:/projects/notes',
-      editorInsertImage: (url, alt) => {
+      editorInsertImage: (url, _alt) => {
         assert('editorInsertImage called with correct URL', url === '/images/photo.png', `got: ${url}`)
         assert('editorInsertImage called with correct alt', alt === 'photo.png', `got: ${alt}`)
       },
@@ -77,7 +77,7 @@ async function runTests() {
     const context: ImageInsertContext = {
       currentFilePath: 'D:/projects/notes/readme.md',
       currentFileDir: 'D:/projects/notes',
-      editorInsertImage: (url, alt) => {
+      editorInsertImage: (url, _alt) => {
         assert('Copy mode uses relative path', url.startsWith('./'), `got: ${url}`)
         assert('Copy mode preserves filename', url.includes('clipboard-image.png'), `got: ${url}`)
       },
@@ -106,7 +106,7 @@ async function runTests() {
     const context: ImageInsertContext = {
       currentFilePath: 'D:/projects/notes/readme.md',
       currentFileDir: 'D:/projects/notes',
-      editorInsertImage: (url, alt) => {
+      editorInsertImage: (url, _alt) => {
         assert('Template expands {filename}', url.includes('readme.assets'), `got: ${url}`)
       },
     }
@@ -159,7 +159,7 @@ async function runTests() {
     const context: ImageInsertContext = {
       currentFilePath: 'D:/projects/notes/readme.md',
       currentFileDir: 'D:/projects/notes',
-      editorInsertImage: (url, alt) => {
+      editorInsertImage: (url, _alt) => {
         assert('URL is escaped', url.includes('%20'), `got: ${url}`)
       },
     }

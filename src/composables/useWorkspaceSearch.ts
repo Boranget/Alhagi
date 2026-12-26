@@ -6,7 +6,8 @@ import { SearchConfig } from '@/utils/search'
 import { xssSanitizer } from '@/services/xssSanitizer'
 import { debounce } from '@/utils/helpers'
 import { useSearch } from './useSearch'
-import { eventBus as defaultEventBus, AppEvents } from '@/events/eventBus'
+import { AppEvents } from '@shared/types/appEvents'
+import { useEventBusGateway } from '@adapters/gateways/EventBusGateway'
 import type { IEventBus } from '@core/domain/ports/gateways/IEventBus'
 import { useToast } from './useToast'
 import { useTabService } from '@/services/tabService'
@@ -48,7 +49,7 @@ export interface SearchResult {
 }
 
 export function useWorkspaceSearch(bus?: IEventBus) {
-  const eventBus = bus ?? defaultEventBus
+  const eventBus = bus ?? useEventBusGateway()
   const tabsStore = useTabsStore()
   const fileStore = useFileExplorerStore()
   const searchStore = useSearchStore()

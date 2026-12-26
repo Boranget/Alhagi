@@ -1,7 +1,10 @@
 import { useTabsStore } from '@/stores/tabs'
 import { useLayoutStore } from '@/stores/layout'
 import { electronService } from '@/services/electron/ElectronService'
-import { eventBus, AppEvents } from '@/events/eventBus'
+import { useEventBusGateway } from '@adapters/gateways/EventBusGateway'
+import { AppEvents } from '@shared/types/appEvents'
+
+const eventBus = useEventBusGateway()
 
 export class ViewCommandHandler {
   private tabsStore = useTabsStore()

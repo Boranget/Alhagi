@@ -13,7 +13,8 @@
 // 主进程发送方——菜单点击全部走 COMMAND.EXECUTE，由命令系统 dispatcher 派发。
 
 import { useTabsStore } from '@/stores/tabs'
-import { eventBus as defaultEventBus, AppEvents } from '@/events/eventBus'
+import { AppEvents } from '@shared/types/appEvents'
+import { useEventBusGateway } from '@adapters/gateways/EventBusGateway'
 import type { IEventBus } from '@core/domain/ports/gateways/IEventBus'
 import { useTabService } from '@/services/tabService'
 import { t } from '@/services/i18n'
@@ -35,7 +36,7 @@ export class ElectronEventHandler {
     this.tabsStore = useTabsStore()
     this.tabService = useTabService()
     this.confirm = useConfirmDialog().confirm
-    this.eventBus = bus ?? defaultEventBus
+    this.eventBus = bus ?? useEventBusGateway()
   }
 
   initialize(): void {

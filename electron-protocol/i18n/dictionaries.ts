@@ -382,7 +382,8 @@ documentOutline: '文档大纲',
     unknownError: '未知错误',
     validationError: '验证失败',
     permissionError: '权限错误',
-    targetExists: '目标已存在：{path}'
+    targetExists: '目标已存在：{path}',
+    savePreferenceFailed: '保存偏好失败（{key}）：{message}'
   },
   commandDescriptions: {
     file: {
@@ -935,7 +936,8 @@ documentOutline: 'Document Outline',
     unknownError: 'Unknown error',
     validationError: 'Validation failed',
     permissionError: 'Permission error',
-    targetExists: 'Target already exists: {path}'
+    targetExists: 'Target already exists: {path}',
+    savePreferenceFailed: 'Failed to save preference ({key}): {message}'
   },
   commandDescriptions: {
     file: {

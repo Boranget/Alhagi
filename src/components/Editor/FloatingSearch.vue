@@ -215,13 +215,16 @@
 import { ref, watch, nextTick, computed, onMounted, onUnmounted } from 'vue'
 import { t } from '@/services/i18n'
 import { useWorkspaceSearch } from '@/composables/useWorkspaceSearch'
-import { eventBus, AppEvents } from '@adapters/composables/useEventBus'
+import { useEventBus } from '@adapters/composables/useEventBus'
+import { AppEvents } from '@shared/types/appEvents'
 import { getEditorServiceGateway } from '@adapters/gateways/EditorServiceGateway'
 
-const props = defineProps<{
+defineProps<{
   /** 分屏时提示当前搜索作用在哪一侧 */
   scopeLabel?: string
 }>()
+
+const eventBus = useEventBus()
 
 const {
   searchQuery,

@@ -350,8 +350,6 @@ test.describe('6. 键盘快捷键', () => {
 // ============================================================
 test.describe('7. 主题切换', () => {
   test('7.1 切换主题 (Ctrl+Shift+D)', async () => {
-    const initialTheme = await page.locator('html').getAttribute('data-theme')
-    
     await page.keyboard.press('Control+Shift+d')
     await page.waitForTimeout(500)
     

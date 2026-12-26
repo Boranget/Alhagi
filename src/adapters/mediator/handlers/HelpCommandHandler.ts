@@ -1,5 +1,8 @@
-import { eventBus, AppEvents } from '@/events/eventBus'
+import { useEventBusGateway } from '@adapters/gateways/EventBusGateway'
+import { AppEvents } from '@shared/types/appEvents'
 import { electronService } from '@/services/electron/ElectronService'
+
+const eventBus = useEventBusGateway()
 
 export class HelpCommandHandler {
   async execute(payload?: unknown): Promise<unknown> {

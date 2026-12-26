@@ -14,9 +14,6 @@ import { UpdateTab } from '@core/use-cases/tabs/UpdateTab'
 import { ExecuteEditorCommand } from '@core/use-cases/editor/ExecuteEditorCommand'
 import { ToggleTypewriterMode } from '@core/use-cases/editor/ToggleTypewriterMode'
 import { ToggleFocusMode } from '@core/use-cases/editor/ToggleFocusMode'
-import { EventBusGateway } from '@adapters/gateways/EventBusGateway'
-import { useTabsStore } from '@/stores/tabs'
-import { useFileSystemGateway } from '@adapters/gateways/FileSystemGateway'
 
 // 获取 Use Cases（从 DI 容器）
 export function getCreateTabUseCase(): CreateTab {

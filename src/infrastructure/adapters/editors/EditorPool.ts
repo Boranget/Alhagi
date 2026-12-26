@@ -21,15 +21,13 @@ import { taskListPlugin } from '@/plugins/taskListPlugin'
 import { inlineMarksPlugin } from '@/plugins/inlineMarksPlugin'
 import { focusModePlugin, focusModePluginKey } from '@/plugins/focusModePlugin'
 import { ImageInsertService } from '@/services/image/ImageInsertService'
-import { ImageStorageGateway } from '@adapters/gateways/image/ImageStorageGateway'
 import { ImageInsertOptions } from '@core/entities/image/ImageInsertOptions'
 import type { ImageInsertContext } from '@core/domain/ports/services/image/IImageInsertStrategy'
-import { useFileSystemGateway } from '@adapters/gateways/FileSystemGateway'
 import { join, isAbsolute, normalizePath } from '@/services/image/strategies/pathUtils'
 import { isLargeDocumentContent } from '@/utils/largeDocument'
 import { computeSyncedScrollTop } from '@/utils/splitScrollSync'
 
-import { createCodeMirrorView, updateEditorTheme, ExternalChange, EditorView, type ThemeType } from '@/components/Editor/codemirror/setup'
+import { createCodeMirrorView, updateEditorTheme, ExternalChange, EditorView } from '@/components/Editor/codemirror/setup'
 import type { EditorView as ProseMirrorEditorView } from '@milkdown/kit/prose/view'
 import { startDocumentSync, type DocumentSync } from './documentSync'
 import { registerEditorView, unregisterEditorView } from '@/services/search/editorViewRegistry'
@@ -173,8 +171,6 @@ export class EditorPool {
       console.warn('[EditorPool] Tab already exists:', tabId)
       return
     }
-
-    const startTime = performance.now()
 
     // 大文档：跳过 Crepe 实例。ProseMirror 会为全文节点建 DOM，
     // 数 MB 的 Markdown 会直接卡死渲染进程；源码模式（CodeMirror）
@@ -367,8 +363,6 @@ export class EditorPool {
     if (this.activeTabId === tabId) {
       this.showTab(tabId)
     }
-
-    const createTime = performance.now() - startTime
   }
 
   async destroyTab(tabId: string): Promise<void> {

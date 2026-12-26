@@ -1,9 +1,9 @@
-export interface Command<T = void> {
+export interface Command<_T = void> {
   readonly type: string
   readonly payload?: unknown
 }
 
-export interface Query<T = void> {
+export interface Query<_T = void> {
   readonly type: string
   readonly payload?: unknown
 }

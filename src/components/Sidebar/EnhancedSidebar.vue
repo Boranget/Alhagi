@@ -50,7 +50,8 @@ import RecentFiles from './RecentFiles.vue'
 import GlobalSearch from './GlobalSearch.vue'
 import DocumentOutline from './DocumentOutline.vue'
 import { Icon } from '@/components/Icons'
-import { eventBus, AppEvents } from '@adapters/composables/useEventBus'
+import { useEventBus } from '@adapters/composables/useEventBus'
+import { AppEvents } from '@shared/types/appEvents'
 import { t } from '@/services/i18n'
 import type { TranslationKey } from '@electron-protocol/i18n/dictionaries'
 
@@ -64,6 +65,7 @@ const SIDEBAR_MAX_WIDTH = 500
 
 const activeSidebarTab = ref<'files' | 'recent' | 'search' | 'outline'>('files')
 const sidebarWidth = ref(SIDEBAR_DEFAULT_WIDTH)
+const eventBus = useEventBus()
 
 let unsubscribeSidebarView: (() => void) | null = null
 

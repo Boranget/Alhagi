@@ -12,7 +12,7 @@
 - 编辑器：Milkdown 7 / Crepe / ProseMirror（WYSIWYG）+ CodeMirror 6（源码/分屏）。
 - 共享协议：`electron-protocol/`（IPC、命令注册表、i18n 字典）。
 - 测试：Vitest 5 + Playwright `_electron`。
-- 当前基线：497 个 Vitest 测试通过。
+- 当前基线：467 个 Vitest 测试通过；`npm run lint` 零警告。
 
 ## 2. 必读文档
 

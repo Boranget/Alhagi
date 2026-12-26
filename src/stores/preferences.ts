@@ -24,8 +24,11 @@ import { UI, EDITOR, AUTO_SAVE, I18N, IMAGE, LAUNCH } from '@/constants'
 import { useThemeService } from '@/services/theme/ThemeService'
 import { useRecentFilesService } from '@/services/recentFiles/RecentFilesService'
 import { normalizeRecentFiles, deriveRecentFileTitle } from '@/utils/recentFiles'
-import { setLanguage as setI18nLanguage } from '@/services/i18n'
-import { eventBus, AppEvents } from '@/events/eventBus'
+import { setLanguage as setI18nLanguage, t } from '@/services/i18n'
+import { AppEvents } from '@shared/types/appEvents'
+import { useEventBusGateway } from '@adapters/gateways/EventBusGateway'
+
+const eventBus = useEventBusGateway()
 
 export interface Preferences {
   launchMode: 'last-session' | 'welcome' | 'empty' | 'folder'
@@ -266,7 +269,10 @@ export const usePreferencesStore = defineStore('preferences', () => {
       window.electronAPI.preferencesSetOne(key as string, plainValue as unknown).catch((err) => {
         errorStore.createError(
           ErrorCode.FILE_WRITE_ERROR,
-          `保存偏好 ${key} 失败：${err instanceof Error ? err.message : String(err)}`,
+          t('errors.savePreferenceFailed', {
+            key: String(key),
+            message: err instanceof Error ? err.message : String(err),
+          }),
           ErrorSeverity.ERROR,
           { context: 'preferences.setOne' }
         )

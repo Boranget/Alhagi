@@ -1,10 +1,11 @@
 import { onMounted, onUnmounted } from 'vue'
-import { eventBus as defaultEventBus, AppEvents } from '@/events/eventBus'
+import { AppEvents } from '@shared/types/appEvents'
+import { useEventBusGateway } from '@adapters/gateways/EventBusGateway'
 import type { IEventBus } from '@core/domain/ports/gateways/IEventBus'
 import { useLayoutStore } from '@/stores/layout'
 
 export function useFolderOpenHandler(bus?: IEventBus) {
-  const eventBus = bus ?? defaultEventBus
+  const eventBus = bus ?? useEventBusGateway()
   const layoutStore = useLayoutStore()
 
   let unsubscribeFolderOpened: (() => void) | null = null

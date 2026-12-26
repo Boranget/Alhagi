@@ -1,6 +1,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useTabsStore } from '@/stores/tabs'
-import { eventBus as defaultEventBus, AppEvents } from '@/events/eventBus'
+import { AppEvents } from '@shared/types/appEvents'
+import { useEventBusGateway } from '@adapters/gateways/EventBusGateway'
 import type { IEventBus } from '@core/domain/ports/gateways/IEventBus'
 import { parseHeadings } from '@/utils/headings'
 import { listToTree } from '@/utils/listToTree'
@@ -20,7 +21,7 @@ const MOUNT_DELAY_MS = 200
 const RETRY_INTERVAL_MS = 200
 
 export function useOutline(bus?: IEventBus) {
-  const eventBus = bus ?? defaultEventBus
+  const eventBus = bus ?? useEventBusGateway()
   const tabsStore = useTabsStore()
   const gateway = getEditorServiceGateway()
 

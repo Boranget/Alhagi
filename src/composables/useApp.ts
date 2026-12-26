@@ -1,4 +1,4 @@
-import { ref, watch, provide } from 'vue'
+import { watch, provide } from 'vue'
 import { useTabsStore } from '@/stores/tabs'
 import { usePreferencesStore } from '@/stores/preferences'
 import { useFileExplorerStore } from '@/stores/fileExplorer'
@@ -7,7 +7,8 @@ import { useAutoSave } from '@/composables/useAutoSave'
 import { useFolderOpenHandler } from '@/composables/useFolderOpenHandler'
 import { initCommandSystem } from '@/commands'
 import { electronService } from '@/services/electron/ElectronService'
-import { eventBus as defaultEventBus, AppEvents } from '@/events/eventBus'
+import { AppEvents } from '@shared/types/appEvents'
+import { useEventBusGateway } from '@adapters/gateways/EventBusGateway'
 import type { IEventBus } from '@core/domain/ports/gateways/IEventBus'
 import { useCapture } from '@/services/capture'
 import { t } from '@/services/i18n'
@@ -25,7 +26,7 @@ import { restoreDetachedTab, confirmTabTransferred } from '@/services/crossWindo
 let bootCleanup: (() => void) | null = null
 
 export function useApp(bus?: IEventBus) {
-  const eventBus = bus ?? defaultEventBus
+  const eventBus = bus ?? useEventBusGateway()
   const tabsStore = useTabsStore()
   const prefsStore = usePreferencesStore()
   const fileStore = useFileExplorerStore()

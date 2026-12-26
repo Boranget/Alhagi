@@ -1,7 +1,8 @@
 import type { TabState } from '@/types'
 import { useTabsStore } from '@/stores/tabs'
 import { usePreferencesStore } from '@/stores/preferences'
-import { eventBus as defaultEventBus, AppEvents } from '@/events/eventBus'
+import { AppEvents } from '@shared/types/appEvents'
+import { useEventBusGateway } from '@adapters/gateways/EventBusGateway'
 import type { IEventBus } from '@core/domain/ports/gateways/IEventBus'
 import { extractTitleFromPath, getDirname } from '@/utils/helpers'
 import { detectDescriptor } from '@/fileTypes'
@@ -17,7 +18,7 @@ export class TabService {
   private eventBus: IEventBus
 
   constructor(bus?: IEventBus) {
-    this.eventBus = bus ?? defaultEventBus
+    this.eventBus = bus ?? useEventBusGateway()
   }
   private tabActions = useTabActions()
 

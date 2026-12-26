@@ -7,7 +7,7 @@ import { t } from '@/services/i18n'
 // 替代手动的工厂函数和单例模式。
 
 import 'reflect-metadata'
-import { Container, injectable, inject } from 'inversify'
+import { Container } from 'inversify'
 import { TYPES } from './types'
 
 // Domain Ports

@@ -28,25 +28,6 @@ test.afterAll(async () => {
   }
 })
 
-// Helper: dispatch editor:showSearch event via eventBus
-async function openSearch(page: Page, showReplace = false) {
-  await page.evaluate((detail) => {
-    const appWindow = window as unknown as {
-      __eventBus?: { emit: (event: unknown, payload?: unknown) => void }
-      __AppEvents?: { SHOW_SEARCH: unknown }
-    }
-    const bus = appWindow.__eventBus
-    const events = appWindow.__AppEvents
-    if (bus && events) {
-      bus.emit(events.SHOW_SEARCH, detail ? { showReplace: true } : undefined)
-    } else {
-      // Fallback for environments where eventBus isn't exposed
-      window.dispatchEvent(new CustomEvent('editor:showSearch', { detail }))
-    }
-  }, showReplace ? { showReplace: true } : undefined)
-  await page.waitForTimeout(500)
-}
-
 test.describe('搜索功能', () => {
   test.beforeEach(async () => {
     // Click "新建文件" to create a file so hasOpenFile condition is met

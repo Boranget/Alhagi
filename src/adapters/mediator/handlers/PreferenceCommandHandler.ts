@@ -1,4 +1,3 @@
-import type { ICommandHandler } from '@core/domain/ports/IMediator'
 import type { Preferences } from '@/stores/preferences'
 import { usePreferencesStore } from '@/stores/preferences'
 

@@ -1,4 +1,3 @@
-import type { ICommandHandler } from '@core/domain/ports/IMediator'
 import type { FileTreeNodeType } from '@/types'
 import { useFileExplorerStore } from '@/stores/fileExplorer'
 import { useTabsStore } from '@/stores/tabs'

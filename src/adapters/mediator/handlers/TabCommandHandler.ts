@@ -1,4 +1,3 @@
-import type { ICommandHandler } from '@core/domain/ports/IMediator'
 import type { CreateTabOptions, TabUpdates } from '@core/domain/ports/repositories/ITabRepository'
 import type { ViewMode } from '@/types'
 import { useTabsStore } from '@/stores/tabs'

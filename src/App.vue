@@ -68,7 +68,8 @@ import { useApp } from '@/composables/useApp'
 import { useToast } from '@/composables/useToast'
 import { useInputDialog } from '@/composables/useInputDialog'
 import { useSelectDialog } from '@/composables/useSelectDialog'
-import { eventBus, AppEvents } from '@/events/eventBus'
+import { useEventBus } from '@adapters/composables/useEventBus'
+import { AppEvents } from '@shared/types/appEvents'
 import { getEditorServiceGateway } from '@adapters/gateways/EditorServiceGateway'
 import { t } from '@/services/i18n'
 import TabBar from '@/components/Tabs/TabBar.vue'
@@ -92,6 +93,7 @@ const layoutStore = useLayoutStore()
 const { tabCount } = storeToRefs(tabsStore)
 const { showSidebar, showTabBar, showStatusBar, isStickyNoteMode, isImmersiveMode } = storeToRefs(layoutStore)
 const prefsStore = usePreferencesStore()
+const eventBus = useEventBus()
 const { initializeApp } = useApp()
 const inputDialog = useInputDialog()
 const selectDialog = useSelectDialog()

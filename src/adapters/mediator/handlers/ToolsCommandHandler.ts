@@ -1,7 +1,10 @@
-import { eventBus, AppEvents } from '@/events/eventBus'
+import { useEventBusGateway } from '@adapters/gateways/EventBusGateway'
+import { AppEvents } from '@shared/types/appEvents'
 import { useExport } from '@/composables/useExport'
 import { useTabsStore } from '@/stores/tabs'
 import { getEditorServiceGateway } from '@adapters/gateways/EditorServiceGateway'
+
+const eventBus = useEventBusGateway()
 
 export class ToolsCommandHandler {
   async execute(payload?: unknown): Promise<unknown> {

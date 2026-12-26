@@ -2,8 +2,11 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { FileTreeNodeType, DirectoryEntry } from '@/types'
 import { FILE_TYPES } from '@electron-protocol/index'
-import { eventBus, AppEvents } from '@/events/eventBus'
+import { AppEvents } from '@shared/types/appEvents'
+import { useEventBusGateway } from '@adapters/gateways/EventBusGateway'
 import { electronService } from '@/services/electron/ElectronService'
+
+const eventBus = useEventBusGateway()
 
 function emitFolderOpened(folderPath: string): void {
   eventBus.emit(AppEvents.FOLDER_OPENED, { folderPath })

@@ -124,7 +124,8 @@ import { usePreferencesStore } from '@/stores/preferences'
 import { useViewModeStore } from '@/stores/viewMode'
 import { getMediator } from '@adapters/mediator'
 import { LayoutCommands, PreferenceCommands, ViewModeCommands } from '@adapters/mediator/commands'
-import { eventBus, AppEvents } from '@adapters/composables/useEventBus'
+import { useEventBus } from '@adapters/composables/useEventBus'
+import { AppEvents } from '@shared/types/appEvents'
 import { t } from '@/services/i18n'
 import { Icon } from '@/components/Icons'
 import { toast } from '@/composables/useToast'
@@ -135,6 +136,7 @@ const layoutStore = useLayoutStore()
 const prefsStore = usePreferencesStore()
 const viewModeStore = useViewModeStore()
 const mediator = getMediator()
+const eventBus = useEventBus()
 
 const { activeTab } = storeToRefs(tabsStore)
 const { showSidebar } = storeToRefs(layoutStore)

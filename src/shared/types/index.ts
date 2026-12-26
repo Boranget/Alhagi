@@ -1,5 +1,6 @@
 // Shared types - re-exports from the existing types module
 // This is the Clean Architecture shared layer
+export { AppEvents } from './appEvents'
 export type {
   TabState,
   ViewMode,

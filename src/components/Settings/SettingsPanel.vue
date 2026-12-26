@@ -416,7 +416,6 @@ import { ref } from 'vue'
 import { usePreferencesStore, type Preferences } from '@/stores/preferences'
 import { t } from '@/services/i18n'
 import type { TranslationKey } from '@electron-protocol/i18n/dictionaries'
-import { electronService } from '@/services/electron/ElectronService'
 import { EDITOR } from '@/constants'
 import KeyboardSettings from './KeyboardSettings.vue'
 

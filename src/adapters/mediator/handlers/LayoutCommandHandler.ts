@@ -1,4 +1,3 @@
-import type { ICommandHandler } from '@core/domain/ports/IMediator'
 import { useLayoutStore } from '@/stores/layout'
 
 /** 命令 payload 在中介者边界是动态的；按各 case 实际消费的字段声明 */

@@ -234,7 +234,7 @@ function handleImportKeybindings(e: Event) {
       } else if (typeof data === 'object' && !data.version) {
         // 旧 useKeybindings 格式转换
         const converted: Record<string, Keybinding> = {}
-        for (const [key, val] of Object.entries(data)) {
+        for (const val of Object.values(data)) {
           const entry = val as { action?: string; key?: string; modifiers?: Keybinding['modifiers'] }
           if (entry.action && entry.key) {
             converted[entry.action] = {

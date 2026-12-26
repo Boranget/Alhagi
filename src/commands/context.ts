@@ -1,5 +1,3 @@
-import type { ITabRepository } from '@core/domain/ports/repositories/ITabRepository'
-import type { ILayoutRepository } from '@core/domain/ports/repositories/ILayoutRepository'
 import { useTabsStore } from '@/stores/tabs'
 import { useLayoutRepository } from '@adapters/stores/layout'
 

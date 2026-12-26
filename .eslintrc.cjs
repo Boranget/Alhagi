@@ -26,22 +26,18 @@ module.exports = {
     'prefer-const': 'warn',
     'no-console': process.env.NODE_ENV === 'production' ? 'warn' : 'off',
     'vue/no-v-html': 'warn',
-    'no-restricted-imports': ['warn', {
+    // 事件总线边界：除实现层（EventBusGateway / eventBus）外，一律通过
+    // IEventBus 端口访问，防止组件/store 绕过门面直接操作单例。
+    'no-restricted-imports': ['error', {
       paths: [{
         name: '@/events/eventBus',
-        message: '请通过 EventBusGateway 使用事件总线，不要直接导入 eventBus'
-      }],
-      patterns: [
-        { group: ['@/stores/tabs'], message: '请通过 ITabRepository 使用 Tabs 数据' },
-        { group: ['@/stores/preferences'], message: '请通过 IPreferencesRepository 使用偏好数据' },
-        { group: ['@/stores/search'], message: '请通过 useSearch/useWorkspaceSearch 使用搜索状态' },
-      ]
+        message: '请通过 IEventBus / EventBusGateway 访问事件总线，不要直接导入 eventBus'
+      }]
     }]
   },
   overrides: [
     {
-      // 核心层必须保持框架无关：只能依赖 Port 接口与实体。
-      // 该规则在本层当前 0 违规，因此直接定为 error，防止后续退化。
+      // Core 必须保持框架无关：只能依赖 Ports、实体与 shared 纯类型。
       files: ['src/core/**/*.ts'],
       rules: {
         'no-restricted-imports': ['error', {
@@ -51,6 +47,10 @@ module.exports = {
           }],
           patterns: [
             { group: ['@/stores', '@/stores/*'], message: 'core 层不得依赖 Vue store，请通过 Repository 端口' },
+            { group: ['@/services', '@/services/*'], message: 'core 层不得依赖渲染端服务，请通过 Port 抽象' },
+            { group: ['@/adapters', '@/adapters/*'], message: 'core 层不得依赖适配器' },
+            { group: ['@/composables', '@/composables/*'], message: 'core 层不得依赖组合式函数' },
+            { group: ['@infrastructure', '@infrastructure/*'], message: 'core 层不得依赖 DI/基础设施' },
             { group: ['pinia'], message: 'core 层必须框架无关，不得依赖 Pinia' },
             { group: ['vue'], message: 'core 层必须框架无关，不得依赖 Vue' }
           ]
@@ -58,16 +58,26 @@ module.exports = {
       }
     },
     {
-      files: ['src/components/**/*.vue'],
+      // 事件总线实现本身。
+      files: ['src/events/eventBus.ts', 'src/adapters/gateways/EventBusGateway.ts'],
       rules: {
-        // 组件层仅强制事件总线边界（error）；store 直连遵循全局 warn——
-        // store 即共享状态通道是现行架构（见搜索栈设计），不再要求经 context facade。
-        'no-restricted-imports': ['error', {
-          paths: [{
-            name: '@/events/eventBus',
-            message: '请通过 EventBusGateway 使用事件总线'
-          }]
-        }]
+        'no-restricted-imports': 'off'
+      }
+    },
+    {
+      // 仓储与 Composition Root 是架构文档明确允许直接使用 Store 的例外。
+      files: ['src/adapters/stores/**/*.ts', 'src/infrastructure/di/**/*.ts'],
+      rules: {
+        'no-restricted-imports': 'off'
+      }
+    },
+    {
+      // 测试可以直接操作 store/eventBus，并允许测试内组件与 any。
+      files: ['**/__tests__/**/*.{ts,tsx}', '**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}'],
+      rules: {
+        'no-restricted-imports': 'off',
+        '@typescript-eslint/no-explicit-any': 'off',
+        'vue/one-component-per-file': 'off'
       }
     },
     {

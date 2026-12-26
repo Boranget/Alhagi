@@ -1,5 +1,5 @@
 import type { ViewMode } from '@shared/types'
-import type { SearchService } from '@/services/search/types'
+import type { ISearchService } from '@core/domain/ports/services/ISearchService'
 import type { EditorView } from '@milkdown/kit/prose/view'
 
 export interface EditorSelection {
@@ -31,7 +31,7 @@ export interface IEditorView {
   getSelection(): EditorSelection | null
   getActiveEditor(): 'crepe' | 'codemirror' | null
   getView(): EditorView | null
-  getCMSearchService(tabId?: string): SearchService | null
+  getCMSearchService(tabId?: string): ISearchService | null
   undo(): void
   redo(): void
   /** 把浏览器 DOM 选区同步回编辑器 state（打开会抢焦点的浮层前调用）。 */

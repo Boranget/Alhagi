@@ -1,13 +1,14 @@
 import { ref, watch, onUnmounted } from 'vue'
 import { useTabsStore } from '@/stores/tabs'
 import { usePreferencesStore } from '@/stores/preferences'
-import { eventBus as defaultEventBus, AppEvents } from '@/events/eventBus'
+import { AppEvents } from '@shared/types/appEvents'
+import { useEventBusGateway } from '@adapters/gateways/EventBusGateway'
 import type { IEventBus } from '@core/domain/ports/gateways/IEventBus'
 import { debounce } from '@/utils/helpers'
 import { useTabService } from '@/services/tabService'
 
 export function useAutoSave(bus?: IEventBus) {
-  const eventBus = bus ?? defaultEventBus
+  const eventBus = bus ?? useEventBusGateway()
   const tabsStore = useTabsStore()
   const prefsStore = usePreferencesStore()
   const tabService = useTabService()

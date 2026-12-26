@@ -1,4 +1,5 @@
 import type { AppEventName, AppEventPayloads, EventCallback, EventBus } from '@/types'
+import { AppEvents } from '@shared/types/appEvents'
 
 class EnhancedEventBus implements EventBus {
   private events = new Map<AppEventName, Set<EventCallback>>()
@@ -16,7 +17,7 @@ class EnhancedEventBus implements EventBus {
     const callbacks = this.events.get(event)
     if (callbacks) {
       callbacks.delete(callback as EventCallback)
-      
+
       if (callbacks.size === 0) {
         this.events.delete(event)
       }
@@ -70,66 +71,10 @@ class EnhancedEventBus implements EventBus {
 
 export const eventBus = new EnhancedEventBus()
 
-export const AppEvents = {
-  // Tab 生命周期
-  TAB_CREATED: 'app:tab:created' as const,
-  TAB_CLOSED: 'app:tab:closed' as const,
-  TAB_SWITCHED: 'app:tab:switched' as const,
-  TAB_UPDATED: 'app:tab:updated' as const,
-
-  // 文件 IO
-  FILE_OPENED: 'app:file:opened' as const,
-  FILE_SAVED: 'app:file:saved' as const,
-  FOLDER_OPENED: 'app:folder:opened' as const,
-
-  // 编辑器生命周期
-  EDITOR_READY: 'app:editor:ready' as const,
-  EDITOR_DESTROYED: 'app:editor:destroyed' as const,
-  VIEW_MODE_CHANGED: 'app:view-mode-changed' as const,
-  THEME_CHANGED: 'app:theme:changed' as const,
-
-  // 编辑器内部
-  ACTIVE_EDITOR_CHANGED: 'editor:active-editor-changed' as const,
-  CONTENT_CHANGED: 'editor:content:changed' as const,
-  CURSOR_CHANGED: 'editor:cursor:changed' as const,
-
-  // UI 操作
-  CAPTURE_SCREEN: 'app:capture-screen' as const,
-  OPEN_SETTINGS: 'app:open-settings' as const,
-  SHOW_COMMAND_PALETTE: 'app:show-command-palette' as const,
-  SHOW_SHORTCUTS: 'app:show-shortcuts' as const,
-  SIDEBAR_VIEW_CHANGED: 'app:sidebar:view-changed' as const,
-  VIEW_MODE_CHANGE: 'app:view-mode-change' as const,
-
-  // 跨窗口标签操作（由 ElectronEventHandler 转发自主进程 TAB.* 通道）
-  TAB_MERGE_REQUESTED: 'app:tab-merge-requested' as const,
-  TAB_DETACHED: 'app:tab-detached' as const,
-  FOCUS_TAB_FOR_FILE: 'app:focus-tab-for-file' as const,
-  /** 目标窗口恢复 tab 成功的回执；源窗口据此删除本地副本 */
-  TAB_MERGE_COMPLETE: 'app:tab-merge-complete' as const,
-
-  // 编辑器空闲 / 内容渲染完成
-  EDITOR_SETTLED: 'editor:settled' as const,
-  CONTENT_RENDERED: 'editor:content-rendered' as const,
-  SEARCH_STATE_CHANGED: 'search:state-changed' as const,
-
-  // UI 操作事件（替代 CustomEvent）
-  SHOW_SEARCH: 'app:show-search' as const,
-}
+// AppEvents 已下沉到 shared 层；此处保留 re-export 以兼容既有导入。
+export { AppEvents }
 
 export type { AppEventName, AppEventPayloads, EventCallback }
-
-export function useEventBus() {
-  return {
-    on: eventBus.on.bind(eventBus),
-    off: eventBus.off.bind(eventBus),
-    emit: eventBus.emit.bind(eventBus),
-    once: eventBus.once.bind(eventBus),
-    subscribe: eventBus.subscribe.bind(eventBus),
-    hasListeners: eventBus.hasListeners.bind(eventBus),
-    getListenerCount: eventBus.getListenerCount.bind(eventBus),
-  }
-}
 
 // Expose for e2e tests (tests run in browser context, can't import modules)
 declare global {

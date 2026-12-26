@@ -42,15 +42,14 @@ import { storeToRefs } from 'pinia'
 import { useTabsStore } from '@/stores/tabs'
 import { useViewModeStore } from '@/stores/viewMode'
 import { useEditorContext } from '@adapters/composables/useEditorContext'
-import { eventBus, AppEvents } from '@adapters/composables/useEventBus'
-import { EDITOR } from '@/constants'
+import { useEventBus } from '@adapters/composables/useEventBus'
+import { AppEvents } from '@shared/types/appEvents'
 import type { ViewMode } from '@/types'
 import FloatingSearch from './FloatingSearch.vue'
 import { getDescriptor, detectDescriptor, type FileTypeDescriptor } from '@/fileTypes'
 import { provideSearchService, provideViewerSearchSlot } from '@/composables/useSearch'
 import { CrepeSearchService } from '@/services/search'
-import type { SearchService, SearchResult, ReplaceResult } from '@/services/search'
-import type { SearchConfig } from '@/utils/search'
+import type { SearchService } from '@/services/search'
 import { useResponsiveEditor } from '@/composables/useResponsiveEditor'
 import { toast } from '@/composables/useToast'
 import { isLargeDocumentContent } from '@/utils/largeDocument'
@@ -61,7 +60,8 @@ const viewModeStore = useViewModeStore()
 const { activeTab } = storeToRefs(tabsStore)
 const { typewriterMode, focusMode } = storeToRefs(viewModeStore)
 const editorCtx = useEditorContext()
-const { windowWidth, isSmallScreen, editorScale } = useResponsiveEditor()
+const { isSmallScreen, editorScale } = useResponsiveEditor()
+const eventBus = useEventBus()
 
 const editorWrapper = ref<HTMLElement | null>(null)
 const floatingSearchRef = ref<InstanceType<typeof FloatingSearch> | null>(null)

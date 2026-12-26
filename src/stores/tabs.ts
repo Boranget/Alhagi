@@ -1,9 +1,12 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import type { TabState, ViewMode, FileType } from '@/types'
-import type { ITabRepository, CreateTabOptions, TabUpdates } from '@core/domain/ports/repositories/ITabRepository'
+import type { TabState, ViewMode } from '@/types'
+import type { CreateTabOptions, TabUpdates } from '@core/domain/ports/repositories/ITabRepository'
 import { Tab } from '@core/entities/Tab'
-import { eventBus, AppEvents } from '@/events/eventBus'
+import { AppEvents } from '@shared/types/appEvents'
+import { useEventBusGateway } from '@adapters/gateways/EventBusGateway'
+
+const eventBus = useEventBusGateway()
 
 function toTab(state: TabState): Tab {
   return new Tab({

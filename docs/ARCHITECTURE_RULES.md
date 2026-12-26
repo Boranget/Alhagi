@@ -142,21 +142,31 @@ Core (Use Cases / Entities / Ports)
 
 ## 十一、ESLint 规则
 
-以下规则已在 `.eslintrc.cjs` 中配置（`warn` 级别）：
+`.eslintignore` 排除 `node_modules / dist / dist-electron / coverage / release / reference`。
+`npm run lint` 以 `--max-warnings 0` 运行，`npm run lint:fix` 才带 `--fix`。
+
+### 11.1 全局：事件总线边界（error）
+
+除实现层 `src/events/eventBus.ts`、`src/adapters/gateways/EventBusGateway.ts` 外，任何模块都必须通过 `IEventBus` 端口访问事件总线：
 
 ```javascript
-'no-restricted-imports': ['warn', {
+'no-restricted-imports': ['error', {
   paths: [{
     name: '@/events/eventBus',
-    message: '请通过 EventBusGateway 使用事件总线，不要直接导入 eventBus'
-  }],
-  patterns: [
-    { group: ['@/stores/tabs'], message: '请通过 ITabRepository 使用 Tabs 数据' },
-    { group: ['@/stores/preferences'], message: '请通过 IPreferencesRepository 使用偏好数据' },
-    { group: ['@/stores/search'], message: '请通过 ISearchRepository 使用搜索数据' },
-    { group: ['@/stores/editor'], message: '请通过 IEditorProvider 使用编辑器数据' },
-  ]
+    message: '请通过 IEventBus / EventBusGateway 访问事件总线，不要直接导入 eventBus'
+  }]
 }]
 ```
 
-> **注意**: Infrastructure 层 (`src/infrastructure/di/Container.ts`, `src/adapters/stores/`) 例外，允许直接导入 Store 作为 Port 实现。
+组件/composable 使用 `useEventBus()`（`src/adapters/composables/useEventBus.ts`，返回端口实现）；`AppEvents` 从 `@shared/types` 引用。
+
+### 11.2 Core 层隔离（error）
+
+`src/core/**/*.ts` 额外禁止导入 `@/stores`、`@/services`、`@/adapters`、`@/composables`、`@infrastructure`、`pinia`、`vue`。
+编辑器搜索接口已下沉为 `src/core/domain/ports/services/ISearchService.ts`，由 `src/services/search/types.ts` 以别名 re-export。
+
+### 11.3 明确例外
+
+- `src/infrastructure/di/**` 与 `src/adapters/stores/**`：允许直接导入 Pinia store 作为 Port 实现（架构文档允许）。
+- `**/__tests__/**`、`**/*.test.ts`、`**/*.spec.ts`：关闭 `no-restricted-imports`、`no-explicit-any`、`vue/one-component-per-file`。
+- `src/components/Sidebar/GlobalSearch.vue`：`vue/no-v-html` 关闭（结果片段已由 `xssSanitizer.escapeHtml` 转义）。
