@@ -7,7 +7,7 @@
 // - 窗口列表查询 / 跨窗口"该文件是否已打开"
 // - 主进程发出去的 tab 跨窗口转发（merge/detach/focus-for-file）
 
-import { BrowserWindow, screen, type Event as ElectronEvent } from 'electron'
+import { BrowserWindow, screen, shell, type Event as ElectronEvent } from 'electron'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { IPC_CHANNELS, type DetachedTabData, type WindowMode } from '../../electron-protocol'
@@ -199,6 +199,12 @@ export class WindowManager {
 
     this.registerWindow(win)
     this.mainWindow = win
+
+    // 预览 iframe / 页面里的站外链接统一交给系统浏览器，禁止在应用内新开窗口。
+    win.webContents.setWindowOpenHandler(({ url }) => {
+      if (/^https?:/i.test(url)) void shell.openExternal(url)
+      return { action: 'deny' }
+    })
 
     win.on('ready-to-show', () => {
       if (windowState.isMaximized) win.maximize()

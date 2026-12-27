@@ -30,6 +30,7 @@ import { computeSyncedScrollTop } from '@/utils/splitScrollSync'
 import { createCodeMirrorView, updateEditorTheme, ExternalChange, EditorView } from '@/components/Editor/codemirror/setup'
 import type { EditorView as ProseMirrorEditorView } from '@milkdown/kit/prose/view'
 import { startDocumentSync, type DocumentSync } from './documentSync'
+import { frontmatterFeature } from '@/plugins/frontmatter'
 import { registerEditorView, unregisterEditorView } from '@/services/search/editorViewRegistry'
 import { resolveHistorySide, type HistorySide } from './historySide'
 import { CodeMirrorSearchService, searchPlugin } from '@/services/search'
@@ -269,6 +270,7 @@ export class EditorPool {
         // 任务列表、高亮、上下标的命令会静默失效。
         .use(taskListPlugin)
         .use(inlineMarksPlugin)
+        .use(frontmatterFeature)
         .use(createImagePastePlugin(this.imageInsertService, this.getImageOptions, this.getImageContext))
         .use(focusModePlugin)
         .use(searchPlugin)
@@ -705,7 +707,8 @@ export class EditorPool {
     // 实例尚未建立时退回本地缓存
     if (!instance) return ''
     try {
-      return instance.crepe?.getMarkdown() || instance.content
+      // '' 是有效内容（用户清空文档），不能用 || 回退到旧缓存
+      return instance.crepe?.getMarkdown() ?? instance.content
     } catch {
       return instance.content
     }
@@ -942,80 +945,12 @@ export class EditorPool {
   // ============================================================
 
   async updateTheme(isDark: boolean): Promise<void> {
-    for (const [tabId, instance] of this.instances) {
-      // 更新 CodeMirror 主题
+    // Crepe 的亮/暗样式由 data-theme 上的 CSS 变量驱动，不需要重建实例。
+    // 真正需要 JS 重配的是独立 CodeMirror（源码/分屏）；这里只更新它们，
+    // 避免切主题时销毁 Crepe、丢失光标/撤销栈/搜索注册。
+    for (const instance of this.instances.values()) {
       if (instance.cmView) {
         updateEditorTheme(instance.cmView, isDark ? 'dark' : 'light')
-      }
-
-      // Crepe 主题更新需要销毁重建
-      if (instance.crepe && instance.container) {
-        // '' 是有效内容（用户清空文档），不能用 || 回退到旧缓存
-        let currentContent = instance.content
-        try {
-          currentContent = instance.crepe.getMarkdown()
-        } catch {
-          // 读取失败退回 instance.content
-        }
-        const container = instance.crepeContainer
-
-        // 销毁旧 Crepe
-        instance.crepe.destroy()
-        container.innerHTML = ''
-
-        // 创建新 Crepe
-        const crepe = new Crepe({
-          root: container,
-          defaultValue: currentContent,
-          features: {
-            [CrepeFeature.BlockEdit]: false,
-            [CrepeFeature.CodeMirror]: true,
-            [CrepeFeature.LinkTooltip]: true,
-            [CrepeFeature.Table]: true,
-            [CrepeFeature.Toolbar]: false,
-            [CrepeFeature.Placeholder]: true,
-            [CrepeFeature.Cursor]: false,
-            [CrepeFeature.ImageBlock]: true,
-          },
-          featureConfigs: {
-            [CrepeFeature.Placeholder]: {
-              text: t('editor.placeholder'),
-              mode: 'doc',
-            },
-            [CrepeFeature.CodeMirror]: {
-              theme: isDark ? undefined : eclipse,
-              extensions: [codeBlockSearchHighlight()],
-            },
-            [CrepeFeature.ImageBlock]: {
-              proxyDomURL: (url: string) => {
-                if (/^(https?|data|file):/.test(url)) return url
-                const dir = this.getCurrentFileDirFn()
-                if (dir && !isAbsolute(url)) {
-                  const absolute = normalizePath(join(dir, url))
-                  return 'file:///' + absolute.replace(/\\/g, '/')
-                }
-                return url
-              },
-            },
-          },
-        })
-
-        crepe.editor
-          .config((ctx) => {
-            ctx.get(listenerCtx).markdownUpdated(this.createMarkdownUpdatedHandler(tabId))
-          })
-          .use(listener)
-
-        await crepe.create()
-        instance.crepe = crepe
-        instance.content = currentContent
-        instance.lastAppliedCrepeDoc = null
-        instance.compositionApplyPending = false
-        instance.lastSyncedDoc = null
-
-        // 防抖窗口内未落定的编辑可能只存在于旧 Crepe 里；重建后统一进权威，
-        // watch 会把 CM 一并刷齐。内容相同则幂等跳过。
-        instance.docSync?.commit(currentContent)
       }
     }
   }

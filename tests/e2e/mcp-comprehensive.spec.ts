@@ -22,15 +22,17 @@
 
 import { test, expect, type Page, type ElectronApplication } from '@playwright/test'
 import { _electron as electron } from 'playwright'
+import { exec } from 'node:child_process'
 
 let electronApp: ElectronApplication
 let page: Page
 
 async function dismissDialogs() {
   for (const text of ['关闭窗口', '关闭', '取消']) {
-    const btn = page.locator(`button:has-text("${text}")`)
+    const btn = page.locator(`button:has-text("${text}"):visible`).first()
     if (await btn.isVisible({ timeout: 200 }).catch(() => false)) {
-      await btn.click()
+      // 对话框可能在校验与点击之间被其他逻辑关闭；不要让一次重试拖到 30s。
+      await btn.click({ timeout: 2000 }).catch(() => {})
       await page.waitForTimeout(200)
     }
   }
@@ -81,16 +83,19 @@ test.beforeAll(async () => {
 })
 
 test.afterAll(async () => {
+  const pid = electronApp?.process()?.pid
   try {
-    const proc = electronApp?.process()
-    if (proc) proc.kill('SIGTERM')
+    await Promise.race([
+      electronApp?.close(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('close timeout')), 5000)),
+    ])
   } catch {
-    // 进程已退出则无需处理
-  }
-  try {
-    await electronApp?.close()
-  } catch {
-    // 应用可能已关闭
+    // Windows 上后台任务偶尔阻止退出；超时后强杀进程树，避免 afterAll 悬空。
+    if (pid) {
+      await new Promise<void>((resolve) => {
+        exec(`taskkill /F /T /PID ${pid}`, () => resolve())
+      })
+    }
   }
 })
 
@@ -187,7 +192,7 @@ test.describe('3. 编辑器功能', () => {
     await page.waitForTimeout(500)
     
     // 点击编辑器内容区域
-    const editor = page.locator('.cm-content, .ProseMirror, [contenteditable="true"]').first()
+    const editor = page.locator('.cm-content:visible, .ProseMirror:visible, [contenteditable="true"]:visible').first()
     await editor.click()
     await page.waitForTimeout(200)
     
@@ -261,7 +266,7 @@ test.describe('3. 编辑器功能', () => {
 test.describe('4. 搜索功能', () => {
   test('4.1 打开搜索栏 (Ctrl+F)', async () => {
     // 先点击编辑器确保焦点在应用内
-    const editor = page.locator('.cm-content, .ProseMirror, [contenteditable="true"]').first()
+    const editor = page.locator('.cm-content:visible, .ProseMirror:visible, [contenteditable="true"]:visible').first()
     if (await editor.isVisible()) {
       await editor.click()
       await page.waitForTimeout(200)
@@ -390,7 +395,7 @@ test.describe('9. 视图模式', () => {
     await page.keyboard.press('Escape')
     await page.waitForTimeout(200)
     
-    const editor = page.locator('.cm-content, .ProseMirror, [contenteditable="true"]').first()
+    const editor = page.locator('.cm-content:visible, .ProseMirror:visible, [contenteditable="true"]:visible').first()
     if (await editor.isVisible()) {
       await editor.click()
       await page.waitForTimeout(200)
@@ -536,7 +541,7 @@ test.describe('12. 表格操作', () => {
 // ============================================================
 test.describe('13. Markdown 语法', () => {
   test('13.1 行内代码', async () => {
-    const editor = page.locator('.cm-content, .ProseMirror, [contenteditable="true"]').first()
+    const editor = page.locator('.cm-content:visible, .ProseMirror:visible, [contenteditable="true"]:visible').first()
     await editor.click()
     await page.waitForTimeout(200)
     
@@ -552,7 +557,7 @@ test.describe('13. Markdown 语法', () => {
   })
 
   test('13.2 删除线 (Ctrl+Shift+S)', async () => {
-    const editor = page.locator('.cm-content, .ProseMirror, [contenteditable="true"]').first()
+    const editor = page.locator('.cm-content:visible, .ProseMirror:visible, [contenteditable="true"]:visible').first()
     await editor.click()
     await page.waitForTimeout(200)
     
@@ -701,7 +706,7 @@ test.describe('18. 内容持久化', () => {
     await page.keyboard.press('Control+n')
     await page.waitForTimeout(500)
     
-    const editor = page.locator('.cm-content, .ProseMirror, [contenteditable="true"]').first()
+    const editor = page.locator('.cm-content:visible, .ProseMirror:visible, [contenteditable="true"]:visible').first()
     await editor.click({ force: true })
     await page.waitForTimeout(200)
     
@@ -744,7 +749,7 @@ test.describe('20. 完整工作流', () => {
     await page.waitForTimeout(300)
     await cleanState()
     
-    const editor = page.locator('.cm-content, .ProseMirror, [contenteditable="true"]').first()
+    const editor = page.locator('.cm-content:visible, .ProseMirror:visible, [contenteditable="true"]:visible').first()
     await editor.click({ force: true })
     await page.keyboard.type('# Test')
     await page.keyboard.press('Enter')

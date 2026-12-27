@@ -110,7 +110,7 @@ async function handleClick(event: MouseEvent) {
 
 .command-button.active {
   background: var(--accent-color, #007acc);
-  color: white;
+  color: var(--on-primary, #fff);
   border-color: var(--accent-color, #007acc);
 }
 

@@ -74,7 +74,7 @@ defineExpose({
 
     &.primary {
       background: var(--primary-color);
-      color: white;
+      color: var(--on-primary);
       border: none;
 
       &:hover {

@@ -35,6 +35,7 @@
       <RecentFiles v-show="activeSidebarTab === 'recent'" />
       <GlobalSearch v-show="activeSidebarTab === 'search'" />
       <DocumentOutline v-show="activeSidebarTab === 'outline'" />
+      <BlogPanel v-show="activeSidebarTab === 'blog'" />
     </div>
     <div
       class="sidebar-resize-handle"
@@ -49,6 +50,7 @@ import FileExplorer from './FileExplorer.vue'
 import RecentFiles from './RecentFiles.vue'
 import GlobalSearch from './GlobalSearch.vue'
 import DocumentOutline from './DocumentOutline.vue'
+import BlogPanel from './BlogPanel.vue'
 import { Icon } from '@/components/Icons'
 import { useEventBus } from '@adapters/composables/useEventBus'
 import { AppEvents } from '@shared/types/appEvents'
@@ -63,18 +65,23 @@ const SIDEBAR_MIN_WIDTH = 200
 const SIDEBAR_DEFAULT_WIDTH = 280
 const SIDEBAR_MAX_WIDTH = 500
 
-const activeSidebarTab = ref<'files' | 'recent' | 'search' | 'outline'>('files')
+const activeSidebarTab = ref<'files' | 'recent' | 'search' | 'outline' | 'blog'>('files')
 const sidebarWidth = ref(SIDEBAR_DEFAULT_WIDTH)
 const eventBus = useEventBus()
 
 let unsubscribeSidebarView: (() => void) | null = null
 
-const sidebarTabs: { id: 'files' | 'recent' | 'search' | 'outline'; labelKey: TranslationKey; icon: string }[] = [
+type SidebarTabId = 'files' | 'recent' | 'search' | 'outline' | 'blog'
+
+// 博客 tab 常驻：非博客目录时面板提供“设为博客”，否则用户无法发现入口。
+const sidebarTabs: { id: SidebarTabId; labelKey: TranslationKey; icon: string }[] = [
   { id: 'files', labelKey: 'sidebar.fileExplorer', icon: 'folder' },
   { id: 'recent', labelKey: 'sidebar.recentFiles', icon: 'file' },
   { id: 'search', labelKey: 'search.searchPlaceholder', icon: 'search' },
-  { id: 'outline', labelKey: 'sidebar.documentOutline', icon: 'list' }
+  { id: 'outline', labelKey: 'sidebar.documentOutline', icon: 'list' },
+  { id: 'blog', labelKey: 'blog.title', icon: 'globe' }
 ]
+
 
 onMounted(() => {
   const saved = localStorage.getItem('alhagi-sidebar-width')
@@ -86,7 +93,7 @@ onMounted(() => {
   }
 
   unsubscribeSidebarView = eventBus.on(AppEvents.SIDEBAR_VIEW_CHANGED, (view) => {
-    if (view === 'files' || view === 'recent' || view === 'search' || view === 'outline') {
+    if (view === 'files' || view === 'recent' || view === 'search' || view === 'outline' || view === 'blog') {
       activeSidebarTab.value = view
     }
   })
@@ -99,7 +106,7 @@ onUnmounted(() => {
   }
 })
 
-function selectTab(id: typeof activeSidebarTab.value) {
+function selectTab(id: SidebarTabId) {
   activeSidebarTab.value = id
   eventBus.emit(AppEvents.SIDEBAR_VIEW_CHANGED, id)
 }
@@ -182,7 +189,7 @@ function startResize(e: MouseEvent) {
 
   &.active {
     background: var(--primary-color);
-    color: white;
+    color: var(--on-primary);
   }
 }
 

@@ -20,6 +20,7 @@ import { SettingsIpcHandlers } from './services/SettingsIpcHandlers'
 import { MenuBuilder } from './services/MenuBuilder'
 import { FileWatcher } from './services/FileWatcher'
 import { ClipboardService } from './services/ClipboardService'
+import { BlogService } from './services/BlogService'
 import { MAIN_PROCESS_COMMANDS } from './services/menu/mainProcessCommands'
 import { setCrashDialogLanguageProvider } from './services/crashHandler'
 import { IPC_CHANNELS } from '../electron-protocol/channels'
@@ -40,6 +41,7 @@ export class AppContext {
   readonly menu: MenuBuilder
   readonly fileWatcher: FileWatcher
   readonly clipboard: ClipboardService
+  readonly blog: BlogService
 
   constructor(viteDevServerUrl: string | undefined, rendererDist: string) {
     // 构造顺序按依赖关系排列：
@@ -64,6 +66,7 @@ export class AppContext {
     this.preferenceIpc = new PreferenceIpcHandlers(this.prefs, this.preferenceBroadcaster)
     this.settingsIpc = new SettingsIpcHandlers(this.settingsWindow)
     this.clipboard = new ClipboardService()
+    this.blog = new BlogService()
   }
 
   /**
@@ -77,6 +80,7 @@ export class AppContext {
     this.preferenceIpc.registerHandlers()
     this.settingsIpc.registerHandlers()
     this.clipboard.registerHandlers()
+    this.blog.registerHandlers()
     this.registerMenuHandlers()
     // 启动菜单语言：从偏好读取（兼容首次启动 / 旧用户）
     const initialLang = this.readPreferredLanguage()

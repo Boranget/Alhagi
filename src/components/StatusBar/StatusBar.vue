@@ -377,7 +377,7 @@ function toggleViewMode() {
 
   &.active {
     background: var(--primary-color);
-    color: white;
+    color: var(--on-primary);
   }
 
   &.sidebar-toggle {
@@ -389,7 +389,7 @@ function toggleViewMode() {
     // 模式切换按钮特殊样式
     &:hover {
       background: var(--primary-color);
-      color: white;
+      color: var(--on-primary);
     }
   }
 }

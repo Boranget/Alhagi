@@ -21,13 +21,13 @@
       </div>
       <div class="dialog-footer">
         <button
-          class="btn btn-secondary"
+          class="btn secondary"
           @click="cancel"
         >
           {{ cancelText || t('common.cancel') }}
         </button>
         <button
-          class="btn btn-primary"
+          class="btn primary"
           @click="confirm"
         >
           {{ confirmText || t('common.ok') }}
@@ -145,7 +145,7 @@ function cancel() {
 
   &.primary {
     background: var(--primary-color);
-    color: white;
+    color: var(--on-primary);
     border: none;
 
     &:hover {

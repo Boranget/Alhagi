@@ -580,7 +580,7 @@ function resetSourceTypography(): void {
 
   &.active {
     background: var(--primary-color);
-    color: white;
+    color: var(--on-primary);
   }
 }
 
@@ -683,7 +683,7 @@ function resetSourceTypography(): void {
   border: 1px solid var(--border-color);
   border-radius: 6px;
   background: var(--primary-color);
-  color: white;
+  color: var(--on-primary);
   font-size: 13px;
   cursor: pointer;
   transition: all 0.15s;

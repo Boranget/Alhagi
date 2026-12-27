@@ -1,6 +1,6 @@
 # Alhagi - AI 助手开发指南
 
-**最后更新:** 2026-12-26  
+**最后更新:** 2026-12-27  
 **状态:** 已实现，持续迭代  
 **目标读者:** AI 编程助手
 
@@ -12,7 +12,7 @@
 - 编辑器：Milkdown 7 / Crepe / ProseMirror（WYSIWYG）+ CodeMirror 6（源码/分屏）。
 - 共享协议：`electron-protocol/`（IPC、命令注册表、i18n 字典）。
 - 测试：Vitest 5 + Playwright `_electron`。
-- 当前基线：467 个 Vitest 测试通过；`npm run lint` 零警告。
+- 当前基线：523 个 Vitest 测试通过；`npm run lint` 零警告。
 
 ## 2. 必读文档
 
@@ -33,6 +33,8 @@
 7. **搜索统一**：正文/代码块/源码共用 `searchMatcher`；代码块只绘制外层快照，不在内部重新匹配。
 8. **窗口几何归主进程**：跨窗口拖拽落点由主进程判定；不要在渲染端自行拼 screenX/Y。
 9. **大文档**：超过 `EDITOR.LARGE_DOCUMENT_THRESHOLD` 强制源码模式。
+10. **博客核心与 Electron 解耦**：`electron/blog/` 不引入 Electron，只暴露 `detectBlog` / `buildBlog`；IPC、loopback 预览服务和浏览器打开只在 `BlogService`/`BlogPreviewServer`。
+11. **博客输出安全**：输出目录必须在博客根内、不能等于/包含源目录；只用上次 manifest 清理本次未生成的文件，未知文件保留。
 
 ## 4. 修改工作流
 

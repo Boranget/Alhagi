@@ -338,7 +338,7 @@ watch([searchQuery, () => options.caseSensitive, () => options.wholeWord, () => 
   padding: 4px 12px;
   border: none;
   background: var(--primary-color);
-  color: white;
+  color: var(--on-primary);
   font-size: 11px;
   cursor: pointer;
   border-radius: 4px;
@@ -384,7 +384,7 @@ watch([searchQuery, () => options.caseSensitive, () => options.wholeWord, () => 
 
   &.active {
     background: var(--primary-color);
-    color: white;
+    color: var(--on-primary);
     border-color: var(--primary-color);
   }
 }
@@ -481,7 +481,7 @@ watch([searchQuery, () => options.caseSensitive, () => options.wholeWord, () => 
 
   mark {
     background: var(--primary-color);
-    color: white;
+    color: var(--on-primary);
     padding: 1px 4px;
     border-radius: 2px;
   }

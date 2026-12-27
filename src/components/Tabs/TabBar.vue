@@ -675,7 +675,7 @@ onUnmounted(() => {
   
   .edge-text {
     font-size: 11px;
-    color: white;
+    color: #0b1a2a;
     writing-mode: vertical-rl;
     text-orientation: mixed;
     white-space: nowrap;
@@ -698,7 +698,7 @@ onUnmounted(() => {
   pointer-events: none;
   z-index: 9998;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-  color: white;
+  color: #0b1a2a;
   
   .outside-text {
     font-size: 14px;

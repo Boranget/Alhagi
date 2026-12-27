@@ -17,11 +17,14 @@
         />
       </Transition>
       <div class="editor-wrapper">
-        <TabBar v-if="showTabBar && tabCount > 0" />
-        <div class="editor-area">
-          <EditorContainer v-if="tabCount > 0" />
-          <Welcome v-else />
-        </div>
+        <BlogPreview v-if="previewOpen" />
+        <template v-else>
+          <TabBar v-if="showTabBar && tabCount > 0" />
+          <div class="editor-area">
+            <EditorContainer v-if="tabCount > 0" />
+            <Welcome v-else />
+          </div>
+        </template>
       </div>
     </div>
     <Transition name="statusbar-slide">
@@ -63,6 +66,7 @@ import { ref, watch, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useTabsStore } from '@/stores/tabs'
 import { useLayoutStore } from '@/stores/layout'
+import { useBlogStore } from '@/stores/blog'
 import { usePreferencesStore } from '@/stores/preferences'
 import { useApp } from '@/composables/useApp'
 import { useToast } from '@/composables/useToast'
@@ -87,10 +91,13 @@ const Toast = defineAsyncComponent(() => import('@/components/Toast/Toast.vue'))
 // 编辑器异步加载（P2-9）：仅当有打开文件时拉取 milkdown/crepe + codemirror，
 // 让 Welcome 页面首屏体积减小 ~1MB（gz ~300KB）。
 const EditorContainer = defineAsyncComponent(() => import('@/components/Editor/EditorContainer.vue'))
+const BlogPreview = defineAsyncComponent(() => import('@/components/Blog/BlogPreview.vue'))
 
 const tabsStore = useTabsStore()
 const layoutStore = useLayoutStore()
+const blogStore = useBlogStore()
 const { tabCount } = storeToRefs(tabsStore)
+const { previewOpen } = storeToRefs(blogStore)
 const { showSidebar, showTabBar, showStatusBar, isStickyNoteMode, isImmersiveMode } = storeToRefs(layoutStore)
 const prefsStore = usePreferencesStore()
 const eventBus = useEventBus()

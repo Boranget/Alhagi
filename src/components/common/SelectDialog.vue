@@ -21,7 +21,7 @@
       </div>
       <div class="dialog-footer">
         <button
-          class="btn btn-secondary"
+          class="btn secondary"
           @click="cancel"
         >
           {{ cancelText || t('common.cancel') }}
@@ -112,7 +112,7 @@ function cancel() {
   height: 24px;
   border-radius: 6px;
   background: var(--primary-color);
-  color: white;
+  color: var(--on-primary);
   font-size: 12px;
   font-weight: 600;
 }

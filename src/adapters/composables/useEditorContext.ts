@@ -23,6 +23,7 @@ export function useEditorContext() {
     setTabViewMode: (tabId: string, mode: ViewMode) => gateway.setTabViewMode(tabId, mode),
     getCMSearchService: (tabId?: string): SearchService | null => gateway.getCMSearchService(tabId),
     getView: () => gateway.getView(),
+    updateTheme: (isDark: boolean) => gateway.updateTheme(isDark),
   }
 }
 

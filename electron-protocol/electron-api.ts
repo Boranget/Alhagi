@@ -19,6 +19,7 @@ import type {
   WindowMode,
 } from './types'
 import type { Language } from './i18n/dictionaries'
+import type { BlogBuildResult, BlogInitOptions, BlogSiteInfo } from './blog'
 
 export interface ElectronAPI {
   // ========== 文件操作 ==========
@@ -144,6 +145,21 @@ export interface ElectronAPI {
     typewriterMode?: boolean
     focusMode?: boolean
   }) => Promise<IPCResponse<boolean>>
+
+
+  // ========== 博客 ==========
+  /** 检测文件夹是否为博客（blog.json 或 _config.yml + source/_posts）。 */
+  blogDetect: (folderPath: string) => Promise<IPCResponse<BlogSiteInfo | null>>
+  /** 把当前文件夹初始化为 Alhagi 博客（写 blog.json + 示例文章）。 */
+  blogInit: (options: BlogInitOptions) => Promise<IPCResponse<BlogSiteInfo>>
+  /** 生成静态站点，返回输出目录和警告。 */
+  blogBuild: (folderPath: string) => Promise<IPCResponse<BlogBuildResult>>
+  /** 在文件管理器中打开生成目录。 */
+  blogOpenOutput: (folderPath: string) => Promise<IPCResponse<boolean>>
+  /** 获取主窗口内嵌预览的 loopback URL（必要时先构建）。 */
+  blogPreviewUrl: (folderPath: string) => Promise<IPCResponse<string>>
+  /** 在系统默认浏览器打开生成站点首页。 */
+  blogOpenBrowser: (folderPath: string) => Promise<IPCResponse<boolean>>
 
   // ========== 文件外部修改检测（P2-10） ==========
   /**

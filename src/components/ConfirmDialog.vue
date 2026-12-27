@@ -224,7 +224,7 @@ watch(() => state.visible, async (visible) => {
   &.confirm {
     border-color: var(--primary-color);
     background: var(--primary-color);
-    color: white;
+    color: var(--on-primary);
 
     &:hover {
       opacity: 0.9;

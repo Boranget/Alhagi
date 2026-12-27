@@ -200,6 +200,15 @@ const api: ElectronAPI = {
   writeClipboardImage: (dataUrl: string) =>
     createIpcHandler<boolean>(IPC_CHANNELS.CLIPBOARD.WRITE_IMAGE, dataUrl),
 
+
+  // ========== 博客 ==========
+  blogDetect: (folderPath) => createIpcHandler(IPC_CHANNELS.BLOG.DETECT, folderPath),
+  blogInit: (options) => createIpcHandler(IPC_CHANNELS.BLOG.INIT, options),
+  blogBuild: (folderPath) => createIpcHandler(IPC_CHANNELS.BLOG.BUILD, folderPath),
+  blogOpenOutput: (folderPath) => createIpcHandler(IPC_CHANNELS.BLOG.OPEN_OUTPUT, folderPath),
+  blogPreviewUrl: (folderPath) => createIpcHandler(IPC_CHANNELS.BLOG.PREVIEW_URL, folderPath),
+  blogOpenBrowser: (folderPath) => createIpcHandler(IPC_CHANNELS.BLOG.OPEN_BROWSER, folderPath),
+
   // ========== 窗口运行期布局 ==========
   layoutChanged: (payload: { showSidebar?: boolean; showTabBar?: boolean; showStatusBar?: boolean; isStickyNoteMode?: boolean; isImmersiveMode?: boolean; typewriterMode?: boolean; focusMode?: boolean }) =>
     createIpcHandler<boolean>(IPC_CHANNELS.LAYOUT.CHANGED, payload),

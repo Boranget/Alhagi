@@ -41,6 +41,22 @@
   
   --panel-bg: #ffffff;
   --panel-hover-bg: rgba(0, 0, 0, 0.05);
+
+  // 组件兼容别名：这些变量被多处直接引用，之前缺失会导致 hover/选中态失效
+  // 或回退到暗色硬编码值。
+  --text-tertiary: #8a8a8a;
+  --hover-bg: var(--panel-hover-bg);
+  --bg-hover: var(--panel-hover-bg);
+  --bg-tertiary: var(--bg-secondary);
+  --accent-color: #3b6ea5;
+  --on-primary: #ffffff;
+  --accent-color-dark: #2f5f8f;
+  --error-color: var(--danger-color);
+  --primary-rgb: 94, 129, 172;
+  --sidebar-active-bg: rgba(var(--primary-rgb), 0.1);
+  --scrollbar-thumb: var(--scrollbar-color);
+  --scrollbar-thumb-hover: var(--text-secondary);
+  --font-mono: 'SFMono-Regular', 'Cascadia Code', 'Fira Code', ui-monospace, Menlo, Monaco, 'Courier New', monospace;
 }
 
 .hide-scrollbars {
@@ -89,6 +105,13 @@
   
   --panel-bg: #1b1c1d;
   --panel-hover-bg: rgba(255, 255, 255, 0.05);
+
+  --text-tertiary: #7f8c9b;
+  --accent-color: #81a1c1;
+  --accent-color-dark: #2f5f8f;
+  --on-primary: #12161b;
+  --primary-rgb: 129, 161, 193;
+  --sidebar-active-bg: rgba(var(--primary-rgb), 0.14);
 }
 
 

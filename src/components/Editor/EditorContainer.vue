@@ -65,6 +65,8 @@ const eventBus = useEventBus()
 
 const editorWrapper = ref<HTMLElement | null>(null)
 const floatingSearchRef = ref<InstanceType<typeof FloatingSearch> | null>(null)
+let themeObserver: MutationObserver | null = null
+let appliedDarkTheme = false
 
 const currentMode = ref<ViewMode>('wysiwyg')
 // 分屏下最后聚焦的一侧：决定 Ctrl+F 搜索目标与关闭搜索后焦点去向。
@@ -241,6 +243,23 @@ watch(currentMode, (mode) => {
 
 onMounted(async () => {
   document.addEventListener('focusin', onEditorFocusIn)
+
+  // CodeMirror 的主题是 JS extension，不会跟 data-theme 的 CSS 变量自动切换。
+  // 观察根元素的实际主题，保证「先切主题再进源码/分屏」和「切主题时已打开
+  // 源码/分屏」两条路径都拿到正确的 githubLight/githubDark。
+  appliedDarkTheme = document.documentElement.classList.contains('dark')
+  themeObserver = new MutationObserver(() => {
+    const isDark = document.documentElement.classList.contains('dark')
+    if (isDark === appliedDarkTheme) return
+    appliedDarkTheme = isDark
+    void editorCtx.updateTheme(isDark)
+  })
+  themeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['class', 'data-theme'],
+  })
+  void editorCtx.updateTheme(appliedDarkTheme)
+
   if (editorWrapper.value) {
     try {
       await editorCtx.initWrapper(editorWrapper.value)
@@ -264,6 +283,9 @@ onMounted(async () => {
 })
 
 onUnmounted(async () => {
+  themeObserver?.disconnect()
+  themeObserver = null
+
   // 解绑 EditorPool：销毁所有编辑器实例，清除 wrapper 引用
   // 与 onMounted 中的 initWrapper 形成对称生命周期
   await editorCtx.detach()

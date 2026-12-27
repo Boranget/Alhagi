@@ -218,7 +218,7 @@ function openRecentFile(file: { filePath: string; title: string }) {
   &.primary {
     background: var(--primary-color);
     border-color: var(--primary-color);
-    color: white;
+    color: var(--on-primary);
 
     &:hover {
       opacity: 0.9;

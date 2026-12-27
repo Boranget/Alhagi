@@ -11,6 +11,9 @@ import type {
   DirectoryEntry,
   SearchOptions,
   SearchResult,
+  BlogBuildResult,
+  BlogInitOptions,
+  BlogSiteInfo,
 } from '@electron-protocol/index'
 import { ElectronEventHandler } from './ElectronEventHandler'
 
@@ -187,6 +190,39 @@ export class ElectronService {
   async searchInDirectory(dirPath: string, query: string, options?: SearchOptions): Promise<IPCResponse<SearchResult[]>> {
     if (!this.api) return { success: false }
     return await this.api.searchInDirectory(dirPath, query, options)
+  }
+
+
+  // ========== 博客 ==========
+
+  async blogDetect(folderPath: string): Promise<IPCResponse<BlogSiteInfo | null>> {
+    if (!this.api) return { success: false }
+    return await this.api.blogDetect(folderPath)
+  }
+
+  async blogInit(options: BlogInitOptions): Promise<IPCResponse<BlogSiteInfo>> {
+    if (!this.api) return { success: false }
+    return await this.api.blogInit(options)
+  }
+
+  async blogBuild(folderPath: string): Promise<IPCResponse<BlogBuildResult>> {
+    if (!this.api) return { success: false }
+    return await this.api.blogBuild(folderPath)
+  }
+
+  async blogOpenOutput(folderPath: string): Promise<IPCResponse<boolean>> {
+    if (!this.api) return { success: false }
+    return await this.api.blogOpenOutput(folderPath)
+  }
+
+  async blogPreviewUrl(folderPath: string): Promise<IPCResponse<string>> {
+    if (!this.api) return { success: false }
+    return await this.api.blogPreviewUrl(folderPath)
+  }
+
+  async blogOpenBrowser(folderPath: string): Promise<IPCResponse<boolean>> {
+    if (!this.api) return { success: false }
+    return await this.api.blogOpenBrowser(folderPath)
   }
 
   // ========== 窗口操作 ==========

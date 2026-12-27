@@ -27,6 +27,11 @@ type PoolInternals = {
 }
 
 function createPool(tabRepository: Partial<ITabRepository> = {}): EditorPool {
+  // 默认提供 getById：EditorPool 的部分路径会读取权威 tab 内容；具体测试可覆盖。
+  const repository: Partial<ITabRepository> = {
+    getById: () => undefined,
+    ...tabRepository,
+  }
   return new EditorPool(
     () => undefined,
     () => undefined,
@@ -35,7 +40,7 @@ function createPool(tabRepository: Partial<ITabRepository> = {}): EditorPool {
     () => ({} as ImageInsertContext),
     () => false,
     () => false,
-    tabRepository as ITabRepository
+    repository as ITabRepository
   )
 }
 

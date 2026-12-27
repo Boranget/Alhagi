@@ -334,7 +334,7 @@ watch(() => props.visible, (visible) => {
 
 .command-item.selected {
   background: var(--accent-color, #007acc);
-  color: white;
+  color: var(--on-primary, #fff);
 }
 
 .command-label {
@@ -351,8 +351,13 @@ watch(() => props.visible, (visible) => {
 }
 
 .command-item.selected .command-shortcut {
-  background: rgba(255, 255, 255, 0.2);
-  color: white;
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--on-primary, #fff);
+}
+
+[data-theme="dark"] .command-item.selected .command-shortcut,
+.dark .command-item.selected .command-shortcut {
+  background: rgba(255, 255, 255, 0.32);
 }
 
 .no-results {

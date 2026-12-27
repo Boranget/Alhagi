@@ -24,10 +24,10 @@ const searchMatchMark = Decoration.mark({ class: 'cm-searchMatch' })
 const selectedSearchMatchMark = Decoration.mark({ class: 'cm-searchMatch cm-searchMatch-selected' })
 
 const codeBlockSearchTheme = CmEditorView.baseTheme({
-  '&light .cm-searchMatch': { backgroundColor: '#ffff0054' },
-  '&dark .cm-searchMatch': { backgroundColor: '#00ffff8a' },
-  '&light .cm-searchMatch-selected': { backgroundColor: '#ff6a0054' },
-  '&dark .cm-searchMatch-selected': { backgroundColor: '#ff00ff8a' },
+  '&light .cm-searchMatch': { backgroundColor: 'rgba(255, 204, 0, 0.4)' },
+  '&dark .cm-searchMatch': { backgroundColor: 'rgba(255, 204, 0, 0.32)' },
+  '&light .cm-searchMatch-selected': { backgroundColor: 'rgba(255, 153, 0, 0.7)' },
+  '&dark .cm-searchMatch-selected': { backgroundColor: 'rgba(255, 153, 0, 0.62)' },
 })
 
 function buildSearchDecorations(view: CmEditorView, matches: BlockSearchState['matches'], activeIndex: number): DecorationSet {

@@ -31,6 +31,8 @@ export const iconNames = [
   'zoom-in',
   'zoom-out',
   'rotate-ccw',
+  'arrow-left',
+  'external-link',
   'alert-circle'
 ] as const
 

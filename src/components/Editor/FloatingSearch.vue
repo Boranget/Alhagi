@@ -557,7 +557,7 @@ defineExpose({
     
     &.active {
       background: var(--primary-color);
-      color: white;
+      color: var(--on-primary);
     }
   }
 }

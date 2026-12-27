@@ -140,6 +140,19 @@ export const IPC_CHANNELS = {
     WRITE_IMAGE: 'clipboard:write-image',
   },
   /**
+   * 原生轻量博客：检测、初始化、生成、打开输出/预览。
+   * 生成逻辑在主进程，渲染端只负责触发和展示结果。
+   */
+  BLOG: {
+    DETECT: 'blog:detect',
+    INIT: 'blog:init',
+    BUILD: 'blog:build',
+    OPEN_OUTPUT: 'blog:open-output',
+    PREVIEW_URL: 'blog:preview-url',
+    OPEN_BROWSER: 'blog:open-browser',
+  },
+
+  /**
    * 窗口运行期 UI 布局通道。
    * CHANGED：renderer → main，渲染端 layout store 中
    * showSidebar/showTabBar/showStatusBar 任一变化时，发送增量 payload，

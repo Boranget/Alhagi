@@ -134,7 +134,7 @@ function handleContextMenu(event: MouseEvent) {
 
   &.selected {
     background: var(--primary-color);
-    color: white;
+    color: var(--on-primary);
   }
 }
 
@@ -154,7 +154,7 @@ function handleContextMenu(event: MouseEvent) {
 }
 
 .file-tree-node.selected .expand-marker {
-  color: white;
+  color: var(--on-primary);
 }
 
 .node-icon {

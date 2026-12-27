@@ -51,7 +51,7 @@ export type ViewMode = 'wysiwyg' | 'source' | 'split'
  */
 export type FileType = 'editor' | 'image' | 'text' | 'unsupported' | (string & Record<never, never>)
 
-export type SidebarView = 'files' | 'recent' | 'search' | 'outline'
+export type SidebarView = 'files' | 'recent' | 'search' | 'outline' | 'blog'
 
 export type Theme = 'light' | 'dark' | 'system'
 

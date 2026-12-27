@@ -434,7 +434,7 @@ onUnmounted(() => {
     background: var(--primary-color);
     border-radius: 4px;
     font-size: 12px;
-    color: white;
+    color: var(--on-primary);
     animation: pulse 1s ease infinite;
   }
 

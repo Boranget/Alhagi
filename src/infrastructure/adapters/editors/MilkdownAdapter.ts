@@ -341,6 +341,10 @@ export class MilkdownAdapter implements IEditorProvider {
   // ============================================================
 
   private isDarkMode(): boolean {
-    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
+    // 跟随应用实际生效的主题，而不是系统主题：
+    // 用户手动选 dark 时，系统可能仍是 light；CodeMirror 必须与应用一致。
+    if (typeof document === 'undefined') return false
+    const root = document.documentElement
+    return root.classList.contains('dark') || root.getAttribute('data-theme') === 'dark'
   }
 }
