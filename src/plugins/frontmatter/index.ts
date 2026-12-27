@@ -18,6 +18,7 @@ import { frontmatterSchema } from './schema'
 import { frontmatterInputRule } from './inputRule'
 import { frontmatterPositionPlugin } from './positionPlugin'
 import { frontmatterSelectionPlugin } from './selectionPlugin'
+import { frontmatterDeletePlugin } from './deletePlugin'
 import { frontmatterHighlightPlugin } from './highlightPlugin'
 
 const remarkFrontmatterRegister: MilkdownPlugin = (ctx) => {
@@ -42,5 +43,6 @@ export const frontmatterFeature: MilkdownPlugin[] = [
   frontmatterInputRule,
   frontmatterPositionPlugin,
   frontmatterSelectionPlugin,
+  frontmatterDeletePlugin,
   frontmatterHighlightPlugin,
 ].flat()

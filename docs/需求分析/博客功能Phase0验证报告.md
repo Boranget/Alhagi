@@ -194,16 +194,21 @@ Phase 0 曾在编辑器边界把文件拆成 `{ frontmatter, body }`，Crepe 只
 
 `selectionPlugin` 在 keymap 之前把 DOM 选区同步回 state；只在本插件认为选区落在 frontmatter 内时动手，输入法组合期间和带 Ctrl/Meta/Alt 的快捷键直接跳过。
 
+frontmatter 是 `isolating` 节点，ProseMirror 默认在节点边界处不会合并/删除，导致空节点或整块 YAML 无法用 Backspace 移除。`deleteCommands` 的约定是：光标在节点内容最开头按 Backspace（或最末尾按 Delete）时，空节点直接删除；非空节点先选中整块，第二次按键再删除，避免误删元数据；删除操作可撤销；命令有 7 个独立单测，键位只由 `deletePlugin` 做薄绑定。
+
 CodeMirror 的 githubLight/githubDark 是 JS extension，不会跟随 `data-theme` 的 CSS 变量。现在主进程适配器读取实际生效的 `data-theme`，并由 `EditorContainer` 监听根元素主题变化，实时重配源码/分屏两侧的 CodeMirror；Crepe 本身仍由 CSS 变量驱动，切主题不再销毁实例。
 
 ### 6.4 E2E 覆盖
 
-`tests/e2e/frontmatter-node.spec.ts` 共 9 个用例：
+`tests/e2e/frontmatter-node.spec.ts` 共 12 个用例：
 
 | 场景 | 结果 |
 |---|---|
 | 顶部 frontmatter 渲染为节点，正文独立；键/值/列表有语法分色 | ✅ |
 | 点击后立刻回车，换行插入当前行尾 | ✅ |
+| 起始处 Backspace 先选中整块，再按一次删除且保留正文 | ✅ |
+| 空 frontmatter 一次 Backspace 即可删除 | ✅ |
+| 删除 frontmatter 后撤销可恢复 | ✅ |
 | 直接编辑 frontmatter 后保存，结构与正文都保留 | ✅ |
 | 文档开头输入 `---` 创建 frontmatter 节点 | ✅ |
 | 编辑可撤销/重做 | ✅ |
@@ -221,11 +226,11 @@ CodeMirror 的 githubLight/githubDark 是 JS extension，不会跟随 `data-them
 
 | 检查 | 结果 |
 |---|---|
-| `npm run test:run` | ✅ 523 passed（57 files） |
+| `npm run test:run` | ✅ 530 passed（58 files） |
 | `npm run typecheck` | ✅ 通过 |
 | `npm run lint` | ✅ 通过 |
 | `npx vite build` | ✅ 通过 |
-| 全量 E2E（串行） | ✅ 75 passed |
+| 全量 E2E（串行） | ✅ 78 passed |
 | 博客 E2E | ✅ 2 passed（检测→生成→预览；普通目录初始化） |
 
 同时清理了 `tests/e2e/mcp-comprehensive.spec.ts` 的测试基础设施问题：
@@ -251,7 +256,9 @@ CodeMirror 的 githubLight/githubDark 是 JS extension，不会跟随 `data-them
 | `src/components/Editor/EditorContainer.vue` | 监听根元素主题变化，实时更新源码/分屏 CodeMirror |
 | `src/adapters/composables/useEditorContext.ts` | 暴露 updateTheme 给编辑器组件 |
 | `src/styles/main.scss` | 删除误伤第一个代码块的旧选择器，新增 `pre[data-frontmatter]` 样式 |
-| `tests/e2e/frontmatter-node.spec.ts` | 新增：9 个真实编辑器用例 |
+| `src/plugins/frontmatter/deleteCommands.ts` | 新增：纯 ProseMirror 删除命令；非空先选中、空节点直接删，文档只剩 frontmatter 时补空段落 |
+| `src/plugins/frontmatter/deletePlugin.ts` | 新增：Backspace/Delete 到标准 keymap 的薄绑定 |
+| `tests/e2e/frontmatter-node.spec.ts` | 新增：12 个真实编辑器用例 |
 | `tests/e2e/theme-editor.spec.ts` | 新增：源码/分屏亮暗主题跟随用例 |
 | `tests/e2e/mcp-comprehensive.spec.ts` | 修复隐藏元素定位与 Electron 清理超时 |
 | `electron/blog/**` | 新增：博客生成器核心（配置、识别、front-matter、文章扫描、永久链接、Markdown、资源、分类/标签、RSS、搜索、清单、主题） |

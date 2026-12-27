@@ -104,6 +104,75 @@ test.describe('Frontmatter 一等公民节点', () => {
     }
   })
 
+  test('起始处 Backspace 先选中整块，再按一次删除且保留正文', async ({ app, window: page }) => {
+    const { dir, file, name } = makeTempFile(FRONTMATTER + BODY)
+    try {
+      await openPost(app, page, file, name)
+
+      const frontmatter = page.locator('pre[data-frontmatter]:visible').first()
+      await expect(frontmatter).toBeVisible({ timeout: 10000 })
+
+      await frontmatter.locator('code').click({ position: { x: 40, y: 8 } })
+      await page.keyboard.press('Control+Home')
+      // 不插延迟：覆盖「点击后 state 选区尚未同步」的竞态。
+      await page.keyboard.press('Backspace')
+      await expect(frontmatter).toHaveClass(/ProseMirror-selectednode/)
+
+      await page.keyboard.press('Backspace')
+      await expect(page.locator('pre[data-frontmatter]:visible')).toHaveCount(0)
+      await expect(page.locator('.ProseMirror:visible h1').first()).toContainText('Phase0 heading')
+
+      await save(page)
+      const saved = fs.readFileSync(file, 'utf-8')
+      expect(saved).toBe('# Phase0 heading\n\nbody text\n')
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('空 frontmatter 一次 Backspace 即可删除', async ({ app, window: page }) => {
+    const { dir, file, name } = makeTempFile('', 'frontmatter-empty')
+    try {
+      await openPost(app, page, file, name)
+
+      const editor = page.locator('.ProseMirror:visible').first()
+      await expect(editor).toBeVisible({ timeout: 10000 })
+      await editor.click()
+      await page.keyboard.type('---', { delay: 50 })
+      await expect(page.locator('pre[data-frontmatter]:visible')).toHaveCount(1)
+
+      await page.keyboard.press('Backspace')
+      await expect(page.locator('pre[data-frontmatter]:visible')).toHaveCount(0)
+
+      await save(page)
+      expect(fs.readFileSync(file, 'utf-8').trim()).toBe('')
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('删除 frontmatter 后撤销可恢复', async ({ app, window: page }) => {
+    const { dir, file, name } = makeTempFile(FRONTMATTER + BODY)
+    try {
+      await openPost(app, page, file, name)
+
+      const frontmatter = page.locator('pre[data-frontmatter]:visible').first()
+      await expect(frontmatter).toBeVisible({ timeout: 10000 })
+
+      await frontmatter.locator('code').click({ position: { x: 40, y: 8 } })
+      await page.keyboard.press('Control+Home')
+      await page.keyboard.press('Backspace')
+      await page.keyboard.press('Backspace')
+      await expect(page.locator('pre[data-frontmatter]:visible')).toHaveCount(0)
+
+      await page.keyboard.press('Control+z')
+      await expect(page.locator('pre[data-frontmatter]:visible')).toHaveCount(1)
+      await expect(page.locator('pre[data-frontmatter]:visible')).toContainText('title: Phase0 Frontmatter')
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   test('直接编辑 frontmatter 后保存，结构与正文都保留', async ({ app, window: page }) => {
     const { dir, file, name } = makeTempFile(FRONTMATTER + BODY)
     try {

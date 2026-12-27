@@ -402,7 +402,15 @@ body.typewriter-mode {
   }
 }
 
+/* 非空 frontmatter 第一次按删除键时先选中整块，给出明确反馈。 */
+.tab-editor-crepe .ProseMirror > pre[data-frontmatter].ProseMirror-selectednode {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 2px;
+  background: rgba(94, 129, 172, 0.14);
+}
+
 .dark .tab-editor-crepe .ProseMirror > pre[data-frontmatter],
+
 [data-theme="dark"] .tab-editor-crepe .ProseMirror > pre[data-frontmatter] {
   border-color: rgba(129, 161, 193, 0.2);
   border-left-color: rgba(129, 161, 193, 0.62);
