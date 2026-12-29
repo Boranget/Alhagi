@@ -43,12 +43,32 @@ export function useApp(bus?: IEventBus) {
   const autoSave = useAutoSave()
   const folderOpenHandler = useFolderOpenHandler()
 
+  /**
+   * 打开操作系统转交的文件（文件关联双击 / 第二实例）。
+   * 复用 openRecentFile 的去重编排：已在本窗口打开则切 tab，
+   * 已在其他窗口打开则聚焦那个窗口，否则读盘新建 tab。
+   */
+  const openFilesFromOS = async (filePaths: string[]) => {
+    for (const filePath of filePaths) {
+      await tabService.openRecentFile(filePath)
+    }
+  }
+
   const setupEventListeners = () => {
     const unsubscribers: (() => void)[] = []
 
     // 设置面板已重构为独立 BrowserWindow（settings.html）。
     // 主窗各处（侧边栏齿轮、命令面板"打开设置"等）触发 OPEN_SETTINGS 时，
     // 通过 IPC 让主进程的 SettingsWindowManager 创建/聚焦设置窗。
+    // 文件关联：应用已运行时双击 .md，主进程转发过来（第二实例）。
+    if (window.electronAPI) {
+      unsubscribers.push(
+        window.electronAPI.onOpenedFilesFromOS((filePaths) => {
+          void openFilesFromOS(filePaths)
+        })
+      )
+    }
+
     unsubscribers.push(
       eventBus.on(AppEvents.OPEN_SETTINGS, () => {
         if (window.electronAPI?.openSettings) {
@@ -346,6 +366,15 @@ export function useApp(bus?: IEventBus) {
       case 'welcome':
       default:
         break
+    }
+
+    // 首实例由双击 .md 启动：主进程把 argv 中的文件排队，这里取走打开。
+    // 放在启动模式恢复之后，保证被双击的文件是当前激活 tab。
+    if (window.electronAPI) {
+      const pending = await window.electronAPI.takePendingOpenedFiles()
+      if (pending.success && pending.data?.length) {
+        await openFilesFromOS(pending.data)
+      }
     }
 
     bootCleanup = () => {

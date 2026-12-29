@@ -33,6 +33,17 @@ export const IPC_CHANNELS = {
     EXISTS_BATCH: 'file:exists-batch',
     /** main → renderer：打开的文件被外部修改 / 删除（P2-10） */
     EXTERNAL_CHANGED: 'file:external-changed',
+    /**
+     * main → renderer：操作系统通过文件关联/命令行要求打开的文件（可多个）。
+     * 第二实例启动时由主进程转发给已运行窗口。
+     */
+    OPENED_FROM_OS: 'file:opened-from-os',
+    /**
+     * renderer → main：取走启动期积压的待打开文件并清空队列。
+     * 用于首实例启动（双击 .md 启动应用）——渲染端就绪后主动拉取，
+     * 避免 did-finish-load 与监听器注册的时序竞态。
+     */
+    TAKE_PENDING_OPENED: 'file:take-pending-opened',
   },
   DIALOG: {
     SELECT_DIRECTORY: 'dialog:select-directory',

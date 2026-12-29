@@ -1,0 +1,25 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="140" y1="80" x2="884" y2="944" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#17604F"/>
+      <stop offset="1" stop-color="#0B342D"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="512" y1="572" x2="512" y2="692" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#9BD8BC"/>
+      <stop offset="1" stop-color="#6FBFA0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
+
+  <!-- 骆驼刺的“刺”形 A：主干 -->
+  <path d="M300 800 L512 250 L724 800"
+        fill="none" stroke="#F6E7CF" stroke-width="96"
+        stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- 横杠化作一片叶子 -->
+  <path d="M372 632 C 436 572, 588 572, 652 632 C 588 692, 436 692, 372 632 Z"
+        fill="url(#leaf)"/>
+  <path d="M398 640 C 460 616, 560 616, 626 624" stroke="#2F7D63" stroke-width="10"
+        fill="none" stroke-linecap="round" opacity="0.55"/>
+</svg>

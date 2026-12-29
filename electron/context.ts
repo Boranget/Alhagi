@@ -5,7 +5,7 @@
 // 入口处按固定顺序构造全部服务，相互通过构造函数注入。
 // 任何模块都从 AppContext 取依赖，不再直接 import 单例或读 global。
 
-import { ipcMain, BrowserWindow } from 'electron'
+import { app, ipcMain, BrowserWindow } from 'electron'
 import { PreferenceStore } from './services/PreferenceStore'
 import { ThemeService } from './services/ThemeService'
 import { WindowManager } from './services/WindowManager'
@@ -21,6 +21,7 @@ import { MenuBuilder } from './services/MenuBuilder'
 import { FileWatcher } from './services/FileWatcher'
 import { ClipboardService } from './services/ClipboardService'
 import { BlogService } from './services/BlogService'
+import { OpenFileService } from './services/OpenFileService'
 import { MAIN_PROCESS_COMMANDS } from './services/menu/mainProcessCommands'
 import { setCrashDialogLanguageProvider } from './services/crashHandler'
 import { IPC_CHANNELS } from '../electron-protocol/channels'
@@ -42,6 +43,7 @@ export class AppContext {
   readonly fileWatcher: FileWatcher
   readonly clipboard: ClipboardService
   readonly blog: BlogService
+  readonly openFiles: OpenFileService
 
   constructor(viteDevServerUrl: string | undefined, rendererDist: string) {
     // 构造顺序按依赖关系排列：
@@ -67,6 +69,7 @@ export class AppContext {
     this.settingsIpc = new SettingsIpcHandlers(this.settingsWindow)
     this.clipboard = new ClipboardService()
     this.blog = new BlogService()
+    this.openFiles = new OpenFileService(this.windowManager)
   }
 
   /**
@@ -81,11 +84,22 @@ export class AppContext {
     this.settingsIpc.registerHandlers()
     this.clipboard.registerHandlers()
     this.blog.registerHandlers()
+    this.openFiles.registerHandlers()
+    // 首实例：双击 .md 启动时 argv 里带文件路径，先入队等待渲染端拉取。
+    if (app.isPackaged) this.openFiles.enqueueFromArgs(process.argv)
     this.registerMenuHandlers()
     // 启动菜单语言：从偏好读取（兼容首次启动 / 旧用户）
     const initialLang = this.readPreferredLanguage()
     this.menu.install(initialLang)
     this.windowManager.createMainWindow()
+  }
+
+  /**
+   * 第二实例（应用已在运行时用户双击 .md）：把文件转交给现有窗口。
+   * 由 main.ts 的 second-instance 事件调用。
+   */
+  handleSecondInstance(argv: readonly string[]): void {
+    this.openFiles.openFromSecondInstance(argv)
   }
 
   private registerMenuHandlers(): void {

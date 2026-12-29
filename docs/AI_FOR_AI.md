@@ -12,7 +12,7 @@
 - 编辑器：Milkdown 7 / Crepe / ProseMirror（WYSIWYG）+ CodeMirror 6（源码/分屏）。
 - 共享协议：`electron-protocol/`（IPC、命令注册表、i18n 字典）。
 - 测试：Vitest 5 + Playwright `_electron`。
-- 当前基线：530 个 Vitest 测试通过；`npm run lint` 零警告。
+- 当前基线：540 个 Vitest 测试通过（61 文件）、83 个 Playwright E2E 通过；`npm run lint` 零警告。
 
 ## 2. 必读文档
 
@@ -21,6 +21,8 @@
 3. `docs/系统设计/搜索系统架构设计.md` — 搜索实现。
 4. `docs/详细设计/架构设计详解.md` — 编辑器池、偏好、命令。
 5. `docs/AI_CODE_STYLE.md` — 代码风格。
+6. `docs/research/typora-editor-internals.md` — Typora 0.9.96 内核逆向（互操作性参考）。
+7. `docs/research/alhagi-structure-matrix.md` — 复杂文档 fixture、编辑/保存回归与已知规范化差异。
 
 ## 3. 核心不变量（不要破坏）
 
@@ -61,6 +63,9 @@ npm run build
 - **窗口模式**：沉浸模式已合并全屏；F11 是隐藏别名，不要再新增“全屏”菜单项。
 - **菜单**：不要再恢复 Vue 自绘 MenuBar；菜单由主进程原生构建。
 - **测试**：Vitest 在无 Pinia 环境可能直接构造服务，访问 store 要做安全降级。
+- **prosemirror-model 版本**：暂固定 `1.25.11`。Crepe 的行内数学 `toDOM` 返回 HTML 元素，低于 1.25.10 会 `Invalid array passed to renderSpec`；1.25.12+ 的严格属性校验会让 Crepe 的列表/图片节点被丢弃。升级前必须跑 `structure-matrix.spec.ts`。
+- **图片块**：Crepe 原生 `image-block` 把 alt 当缩放比例，`src/plugins/imageBlockAltPlugin.ts` 已扩展独立 `alt`；不要删除，否则编辑后图片 alt 会变成 `1.00`。
+- **表格点击**：Crepe 原生 `TableNodeView` 用旧 state 延迟 dispatch 选区；`src/plugins/tableBlockFixPlugin.ts` 已修复，不要移除。
 
 ## 6. 文档维护
 

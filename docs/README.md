@@ -23,6 +23,11 @@
 - [菜单设计](./详细设计/菜单设计.md) — 原生菜单、命令面板、快捷键
 - [图片插入测试用例](./image-insert-test-cases.md)
 
+### 研究
+
+- [Typora 编辑器内核逆向笔记](./research/typora-editor-internals.md) — 文档模型、选区、撤销、meta_block 删除语义
+- [复杂文档结构矩阵与编辑回归](./research/alhagi-structure-matrix.md) — 全结构 fixture、真实博客副本、编辑/保存回归与已知差异
+
 ### 开发
 
 - [开发环境配置](./开发指南/开发环境配置.md)

@@ -1,6 +1,6 @@
 {
   "name": "alhagi",
-  "version": "1.0.0",
+  "version": "1.0.3",
   "description": "顾念笔记 - 基于 Milkdown 的现代化 Markdown 编辑器",
   "main": "dist-electron/main.js",
   "type": "module",
@@ -43,6 +43,7 @@
     "html2canvas": "^1.4.1",
     "inversify": "^8.2.3",
     "pinia": "^2.1.7",
+    "prosemirror-model": "1.25.11",
     "reflect-metadata": "^0.2.2",
     "rehype-highlight": "^7.0.2",
     "rehype-slug": "^6.0.0",
@@ -92,14 +93,35 @@
       "dist/**/*",
       "dist-electron/**/*"
     ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "md",
+          "markdown"
+        ],
+        "name": "Alhagi.MarkdownDocument",
+        "description": "Markdown 文档",
+        "role": "Editor"
+      }
+    ],
     "mac": {
       "target": "dmg"
     },
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "include": "installer.nsh"
     },
     "linux": {
-      "target": "AppImage"
+      "target": "AppImage",
+      "icon": "build/icon.png"
     }
   }
 }

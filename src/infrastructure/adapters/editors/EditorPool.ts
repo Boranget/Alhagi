@@ -31,6 +31,8 @@ import { createCodeMirrorView, updateEditorTheme, ExternalChange, EditorView } f
 import type { EditorView as ProseMirrorEditorView } from '@milkdown/kit/prose/view'
 import { startDocumentSync, type DocumentSync } from './documentSync'
 import { frontmatterFeature } from '@/plugins/frontmatter'
+import { imageBlockAltSchema } from '@/plugins/imageBlockAltPlugin'
+import { tableBlockFixPlugin } from '@/plugins/tableBlockFixPlugin'
 import { registerEditorView, unregisterEditorView } from '@/services/search/editorViewRegistry'
 import { resolveHistorySide, type HistorySide } from './historySide'
 import { CodeMirrorSearchService, searchPlugin } from '@/services/search'
@@ -271,6 +273,8 @@ export class EditorPool {
         .use(taskListPlugin)
         .use(inlineMarksPlugin)
         .use(frontmatterFeature)
+        .use(imageBlockAltSchema)
+        .use(tableBlockFixPlugin)
         .use(createImagePastePlugin(this.imageInsertService, this.getImageOptions, this.getImageContext))
         .use(focusModePlugin)
         .use(searchPlugin)

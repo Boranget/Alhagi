@@ -47,6 +47,16 @@ export interface ElectronAPI {
   getDocumentsDirectory: () => Promise<IPCResponse<string>>
   ensureDirectory: (dirPath: string) => Promise<IPCResponse<boolean>>
   fileExistsBatch: (filePaths: string[]) => Promise<IPCResponse<Record<string, boolean>>>
+  /**
+   * 取走启动期积压的待打开文件（双击 .md 启动应用时，主进程从 argv 解析）。
+   * 渲染端在初始化完成后调用一次；返回后队列清空。
+   */
+  takePendingOpenedFiles: () => Promise<IPCResponse<string[]>>
+  /**
+   * 订阅"操作系统要求打开文件"通知（第二实例 / 已运行时双击 .md）。
+   * 返回取消订阅函数。
+   */
+  onOpenedFilesFromOS: (callback: (filePaths: string[]) => void) => () => void
 
   // ========== 窗口操作 ==========
   minimize: () => Promise<IPCResponse<void>>

@@ -88,6 +88,12 @@ const api: ElectronAPI = {
   fileExistsBatch: (filePaths: string[]) =>
     createIpcHandler<Record<string, boolean>>(IPC_CHANNELS.FILE.EXISTS_BATCH, filePaths),
 
+  takePendingOpenedFiles: () =>
+    createIpcHandler<string[]>(IPC_CHANNELS.FILE.TAKE_PENDING_OPENED),
+
+  onOpenedFilesFromOS: (callback) =>
+    createListener<[string[]]>(IPC_CHANNELS.FILE.OPENED_FROM_OS, callback),
+
   selectDirectory: () =>
     createIpcHandler(IPC_CHANNELS.DIALOG.SELECT_DIRECTORY),
 

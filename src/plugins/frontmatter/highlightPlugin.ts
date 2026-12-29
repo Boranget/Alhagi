@@ -56,8 +56,10 @@ function decorateLine(
   if (!keyMatch) {
     if (offset < line.length) {
       const value = line.slice(offset)
+      // lineEnd 已是 text 内的绝对偏移，不能再叠加 lineStart，否则后续行的
+      // 装饰会越过 frontmatter 节点边界，把 class 泄漏到正文。
       decorations.push(
-        Decoration.inline(base + lineStart + offset, base + lineStart + lineEnd, {
+        Decoration.inline(base + lineStart + offset, base + lineEnd, {
           class: valueClasses(value),
         }),
       )
@@ -96,7 +98,7 @@ function decorateLine(
   }
 }
 
-function buildDecorations(doc: ProseNode): DecorationSet {
+export function buildDecorations(doc: ProseNode): DecorationSet {
   const decorations: Decoration[] = []
 
   doc.descendants((node, pos) => {

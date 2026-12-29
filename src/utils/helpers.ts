@@ -9,7 +9,8 @@ export function generateUUID(): string {
 export function extractTitleFromPath(filePath: string): string {
   const parts = filePath.split(/[/\\]/)
   const filename = parts[parts.length - 1]
-  return filename.replace(/\.md$/i, '') || filename
+  // 编辑器同时支持 .md 与 .markdown，两者都应从标题里去掉扩展名。
+  return filename.replace(/\.(md|markdown)$/i, '') || filename
 }
 
 

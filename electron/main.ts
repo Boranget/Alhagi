@@ -30,17 +30,31 @@ process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL
 
 let context: AppContext | null = null
 
-app.whenReady().then(() => {
-  context = new AppContext(VITE_DEV_SERVER_URL, RENDERER_DIST)
-  context.start()
-})
+// 打包后启用单实例：文件关联双击 .md 时，Windows 会启动新的 exe 进程，
+// 通过 second-instance 把 argv 转交给已运行实例；两个实例同时写
+// electron-store / 同一文件会互相覆盖。开发模式不限制，便于同时跑多个调试实例。
+const hasSingleInstanceLock = !app.isPackaged || app.requestSingleInstanceLock()
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
-})
+if (!hasSingleInstanceLock) {
+  app.quit()
+} else {
+  app.on('second-instance', (_event, argv) => {
+    context?.handleSecondInstance(argv)
+  })
 
-app.on('activate', () => {
-  if (context && !context.windowManager.getMainWindow()) {
-    context.windowManager.createMainWindow()
-  }
-})
+  app.whenReady().then(() => {
+    app.setAppUserModelId('com.alhagi.app')
+    context = new AppContext(VITE_DEV_SERVER_URL, RENDERER_DIST)
+    context.start()
+  })
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit()
+  })
+
+  app.on('activate', () => {
+    if (context && !context.windowManager.getMainWindow()) {
+      context.windowManager.createMainWindow()
+    }
+  })
+}

@@ -226,11 +226,11 @@ CodeMirror 的 githubLight/githubDark 是 JS extension，不会跟随 `data-them
 
 | 检查 | 结果 |
 |---|---|
-| `npm run test:run` | ✅ 530 passed（58 files） |
+| `npm run test:run` | ✅ 532 passed（59 files） |
 | `npm run typecheck` | ✅ 通过 |
 | `npm run lint` | ✅ 通过 |
 | `npx vite build` | ✅ 通过 |
-| 全量 E2E（串行） | ✅ 78 passed |
+| 全量 E2E（串行） | ✅ 83 passed |
 | 博客 E2E | ✅ 2 passed（检测→生成→预览；普通目录初始化） |
 
 同时清理了 `tests/e2e/mcp-comprehensive.spec.ts` 的测试基础设施问题：
