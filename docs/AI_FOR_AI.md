@@ -1,6 +1,6 @@
 # Alhagi - AI 助手开发指南
 
-**最后更新:** 2026-12-27  
+**最后更新:** 2026-12-29  
 **状态:** 已实现，持续迭代  
 **目标读者:** AI 编程助手
 
@@ -16,13 +16,13 @@
 
 ## 2. 必读文档
 
+完整索引见 `docs/README.md`。改代码前至少读：
+
 1. `docs/ARCHITECTURE_RULES.md` — 分层与依赖规则。
 2. `docs/系统设计/系统架构设计.md` — 进程/模块/数据流。
-3. `docs/系统设计/搜索系统架构设计.md` — 搜索实现。
+3. `docs/AI_CODE_STYLE.md` — 代码风格。
 4. `docs/详细设计/架构设计详解.md` — 编辑器池、偏好、命令。
-5. `docs/AI_CODE_STYLE.md` — 代码风格。
-6. `docs/research/typora-editor-internals.md` — Typora 0.9.96 内核逆向（互操作性参考）。
-7. `docs/research/alhagi-structure-matrix.md` — 复杂文档 fixture、编辑/保存回归与已知规范化差异。
+5. `docs/research/alhagi-structure-matrix.md` — 改编辑器/序列化时必读的 fixture 与回归。
 
 ## 3. 核心不变量（不要破坏）
 
@@ -70,5 +70,5 @@ npm run build
 ## 6. 文档维护
 
 - 当前文档只写实际实现。
-- 过期设计/迁移/审查内容直接删除或改写，只保留与当前实现一致的文档。
+- 过期设计/迁移/审查内容移入 `docs/archive/`，只保留与当前实现一致的文档在索引中。
 - 修改架构/搜索/窗口行为时同步更新对应文档与验收说明。
